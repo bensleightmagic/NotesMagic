@@ -261,7 +261,7 @@
       cursor: pointer;
     }
 
-    /* EDITOR VIEW (Pure #000000 iOS 18 dark mode + liquid glass pills) */
+    /* EDITOR VIEW (Pure #000000 iOS dark mode + liquid glass pills) */
     .editor-top-bar {
       position: relative;
       display: flex;
@@ -848,15 +848,25 @@
   <iframe id="hiddenSchemeFrame" style="display:none;width:0;height:0;border:0;"></iframe>
 
   <script>
-    const STORAGE_KEY = 'ios_notes_mentalism_v4';
-    const PS_KEY = 'ios_notes_peeksmith_cfg_v4';
+    const STORAGE_KEY = 'ios_notes_mentalism_v5';
+    const PS_KEY = 'ios_notes_peeksmith_cfg_v5';
+
+    // All common BLE UART / serial / generic service UUIDs
+    const BLE_OPTIONAL_SERVICES = [
+      '0000ffe0-0000-1000-8000-00805f9b34fb',
+      '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
+      '0000fff0-0000-1000-8000-00805f9b34fb',
+      '0000fee0-0000-1000-8000-00805f9b34fb',
+      '00001800-0000-1000-8000-00805f9b34fb',
+      '0000180a-0000-1000-8000-00805f9b34fb'
+    ];
 
     let notes = [];
     let currentNoteId = null;
     let sendTimer = null;
     let bleDevice = null;
     let bleServer = null;
-    let bleCharacteristic = null;
+    let bleCharacteristics = [];
     let bleManualDisconnect = false;
     let bleReconnectTimer = null;
 
@@ -876,7 +886,7 @@
 
     function createSeedNotes() {
       const now = Date.now();
-      const mins = (m) => new Date(now - m * 60 * 1000).toISOString();
+      const mins = function (m) { return new Date(now - m * 60 * 1000).toISOString(); };
       return [
         {
           id: 'seed_word_assoc',
@@ -964,14 +974,14 @@
       const year = d.getFullYear();
       const hh = String(d.getHours()).padStart(2, '0');
       const mm = String(d.getMinutes()).padStart(2, '0');
-      return `${day}. ${month} ${year} at ${hh}:${mm}`;
+      return day + '. ' + month + ' ' + year + ' at ' + hh + ':' + mm;
     }
 
     function formatListDate(iso) {
       const d = new Date(iso);
       const hh = String(d.getHours()).padStart(2, '0');
       const mm = String(d.getMinutes()).padStart(2, '0');
-      return `${hh}:${mm}`;
+      return hh + ':' + mm;
     }
 
     function extractTitleAndPreview(html) {
@@ -1152,6 +1162,24 @@
       saveCurrentNoteContent();
     }
 
+    // Write a single chunk to a single BLE characteristic using the best supported write method
+    async function writeBleChunk(characteristic, chunk) {
+      const props = characteristic.properties || {};
+      if (props.writeWithoutResponse && typeof characteristic.writeValueWithoutResponse === 'function') {
+        await characteristic.writeValueWithoutResponse(chunk);
+        return true;
+      }
+      if (props.write && typeof characteristic.writeValueWithResponse === 'function') {
+        await characteristic.writeValueWithResponse(chunk);
+        return true;
+      }
+      if (typeof characteristic.writeValue === 'function') {
+        await characteristic.writeValue(chunk);
+        return true;
+      }
+      return false;
+    }
+
     // Covert PeekSmith Dispatcher
     async function sendToPeekSmith(rawText) {
       const text = String(rawText || '').trim();
@@ -1191,23 +1219,45 @@
         }
 
         if (psConfig.mode === 'ble') {
-          if (!bleCharacteristic && bleDevice && psConfig.bleAutoReconnect) {
+          if (bleCharacteristics.length === 0 && bleDevice && psConfig.bleAutoReconnect) {
             diag.textContent = 'BLE link dropped — attempting reconnect...';
             await connectBle(true);
           }
-          if (!bleCharacteristic) {
-            diag.textContent = 'BLE not connected. Open in Bluefy/WebBLE on HTTPS & pair first.';
+          if (bleCharacteristics.length === 0) {
+            diag.textContent = 'BLE not connected. Open in Bluefy on HTTPS & pair first.';
             return;
           }
+
+          // Encode UTF-8 bytes with trailing newline and chunk into 20-byte MTU-safe pieces
           const encoder = new TextEncoder();
-          const payload = encoder.encode(text + '\n');
-          if (bleCharacteristic.properties && bleCharacteristic.properties.writeWithoutResponse && typeof bleCharacteristic.writeValueWithoutResponse === 'function') {
-            await bleCharacteristic.writeValueWithoutResponse(payload);
-          } else {
-            await bleCharacteristic.writeValue(payload);
+          const fullPayload = encoder.encode(text + '\n');
+          const chunks = [];
+          for (let offset = 0; offset < fullPayload.length; offset += 20) {
+            chunks.push(fullPayload.slice(offset, offset + 20));
           }
-          const devName = bleDevice && bleDevice.name ? bleDevice.name : 'PeekSmith';
-          diag.textContent = 'Last BLE sent (' + devName + '): ' + text;
+
+          // Try writing all chunks to every discovered writable characteristic
+          let acceptedCount = 0;
+          const totalHandles = bleCharacteristics.length;
+          for (let i = 0; i < totalHandles; i++) {
+            const charHandle = bleCharacteristics[i];
+            let handleOk = true;
+            for (let c = 0; c < chunks.length; c++) {
+              try {
+                const wrote = await writeBleChunk(charHandle, chunks[c]);
+                if (!wrote) {
+                  handleOk = false;
+                  break;
+                }
+              } catch (writeErr) {
+                handleOk = false;
+                break;
+              }
+            }
+            if (handleOk) acceptedCount++;
+          }
+
+          diag.textContent = 'Last BLE sent: ' + text + ' (written to ' + acceptedCount + '/' + totalHandles + ' handles)';
         }
       } catch (err) {
         diag.textContent = 'Send error: ' + (err && err.message ? err.message : String(err));
@@ -1221,20 +1271,15 @@
 
     async function attachBleGatt(device) {
       bleServer = await device.gatt.connect();
-      bleCharacteristic = null;
-
-      const preferredServices = [
-        '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
-        '0000ffe0-0000-1000-8000-00805f9b34fb'
-      ];
+      bleCharacteristics = [];
 
       let services = [];
       try {
         services = await bleServer.getPrimaryServices();
       } catch (e) {
-        for (let i = 0; i < preferredServices.length; i++) {
+        for (let i = 0; i < BLE_OPTIONAL_SERVICES.length; i++) {
           try {
-            const svc = await bleServer.getPrimaryService(preferredServices[i]);
+            const svc = await bleServer.getPrimaryService(BLE_OPTIONAL_SERVICES[i]);
             services.push(svc);
           } catch (err2) {}
         }
@@ -1243,12 +1288,11 @@
       for (let s = 0; s < services.length; s++) {
         try {
           const chars = await services[s].getCharacteristics();
-          const writable = chars.find(function (c) {
-            return c.properties && (c.properties.write || c.properties.writeWithoutResponse);
-          });
-          if (writable) {
-            bleCharacteristic = writable;
-            break;
+          for (let j = 0; j < chars.length; j++) {
+            const c = chars[j];
+            if (c && c.properties && (c.properties.write || c.properties.writeWithoutResponse)) {
+              bleCharacteristics.push(c);
+            }
           }
         } catch (err3) {}
       }
@@ -1258,17 +1302,17 @@
         localStorage.setItem(PS_KEY, JSON.stringify(psConfig));
       } catch (e) {}
 
-      if (bleCharacteristic) {
-        updateBleDeviceInfo('Device: Connected to ' + psConfig.bleLastDeviceName + ' (Ready)');
+      if (bleCharacteristics.length > 0) {
+        updateBleDeviceInfo('Device: Connected to ' + psConfig.bleLastDeviceName + ' (' + bleCharacteristics.length + ' writable handles)');
       } else {
-        updateBleDeviceInfo('Device: Connected to ' + psConfig.bleLastDeviceName + ' (No writable char)');
+        updateBleDeviceInfo('Device: Connected to ' + psConfig.bleLastDeviceName + ' (0 writable handles)');
       }
     }
 
     async function connectBle(isReconnect) {
       const msg = document.getElementById('psBleSupportMsg');
       if (!navigator.bluetooth) {
-        msg.textContent = 'Web Bluetooth is not supported in Safari. Open this HTTPS link in Bluefy or WebBLE to connect directly via BLE.';
+        msg.textContent = 'Web Bluetooth is not supported in Safari. Open this HTTPS link in Bluefy to connect directly via BLE.';
         updateBleDeviceInfo('Device: Unsupported in Safari WebKit');
         return;
       }
@@ -1280,19 +1324,16 @@
         if (!isReconnect || !bleDevice) {
           bleDevice = await navigator.bluetooth.requestDevice({
             acceptAllDevices: true,
-            optionalServices: [
-              '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
-              '0000ffe0-0000-1000-8000-00805f9b34fb'
-            ]
+            optionalServices: BLE_OPTIONAL_SERVICES
           });
           bleDevice.removeEventListener('gattserverdisconnected', handleBleDisconnected);
           bleDevice.addEventListener('gattserverdisconnected', handleBleDisconnected);
         }
 
         await attachBleGatt(bleDevice);
-        msg.textContent = bleCharacteristic
-          ? 'Connected to ' + (bleDevice.name || 'PeekSmith') + '. Ready to send.'
-          : 'Connected, but no writable characteristic found.';
+        msg.textContent = bleCharacteristics.length > 0
+          ? 'Connected to ' + (bleDevice.name || 'PeekSmith') + '. Ready (' + bleCharacteristics.length + ' handles).'
+          : 'Connected, but no writable characteristics found.';
       } catch (err) {
         msg.textContent = 'BLE error: ' + (err && err.message ? err.message : String(err));
         updateBleDeviceInfo('Device: Disconnected');
@@ -1300,7 +1341,7 @@
     }
 
     function handleBleDisconnected() {
-      bleCharacteristic = null;
+      bleCharacteristics = [];
       bleServer = null;
       updateBleDeviceInfo('Device: Disconnected (' + (psConfig.bleLastDeviceName || 'PeekSmith') + ')');
       if (!bleManualDisconnect && psConfig.bleAutoReconnect && bleDevice) {
@@ -1314,7 +1355,7 @@
     function disconnectBle() {
       bleManualDisconnect = true;
       clearTimeout(bleReconnectTimer);
-      bleCharacteristic = null;
+      bleCharacteristics = [];
       if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
         try { bleDevice.gatt.disconnect(); } catch (e) {}
       }
@@ -1515,9 +1556,9 @@
       if (mode === 'ble') {
         document.getElementById('psBleSupportMsg').textContent = navigator.bluetooth
           ? 'Web Bluetooth is available in this browser.'
-          : 'Web Bluetooth is not supported in Safari. Open this HTTPS link in Bluefy or WebBLE to connect directly via BLE.';
-        if (bleCharacteristic && bleDevice) {
-          updateBleDeviceInfo('Device: Connected to ' + (bleDevice.name || 'PeekSmith') + ' (Ready)');
+          : 'Web Bluetooth is not supported in Safari. Open this HTTPS link in Bluefy to connect directly via BLE.';
+        if (bleCharacteristics.length > 0 && bleDevice) {
+          updateBleDeviceInfo('Device: Connected to ' + (bleDevice.name || 'PeekSmith') + ' (' + bleCharacteristics.length + ' writable handles)');
         } else if (psConfig.bleLastDeviceName) {
           updateBleDeviceInfo('Device: Last paired ' + psConfig.bleLastDeviceName + ' (Disconnected)');
         } else {
