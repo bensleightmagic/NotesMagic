@@ -1,0 +1,1634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Notes" />
+  <meta name="theme-color" content="#000000" />
+  <title>Notes</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #1c1c1e;
+      --surface-2: #2c2c2e;
+      --text: #ffffff;
+      --text-secondary: #8e8e93;
+      --accent: #ffd60a;
+      --separator: rgba(255, 255, 255, 0.12);
+      --glass-bg: rgba(44, 44, 46, 0.62);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.48);
+      --danger: #ff453a;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    /* Views */
+    .view {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      transition: transform 0.28s cubic-bezier(0.25, 0.85, 0.35, 1), opacity 0.22s ease;
+      will-change: transform;
+    }
+
+    .view-list {
+      z-index: 1;
+      transform: translateX(0);
+    }
+    .view-list.behind {
+      transform: translateX(-26%);
+      opacity: 0.4;
+    }
+
+    .view-editor {
+      z-index: 2;
+      transform: translateX(100%);
+      pointer-events: none;
+    }
+    .view-editor.active {
+      transform: translateX(0);
+      pointer-events: auto;
+    }
+
+    /* LIST VIEW */
+    .list-header {
+      padding: calc(var(--safe-top) + 12px) 16px 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .folders-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--accent);
+      font-size: 17px;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 4px 0;
+    }
+
+    .list-title-wrap {
+      padding: 2px 16px 10px;
+    }
+
+    .list-title {
+      font-size: 34px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      display: inline-block;
+      user-select: none;
+      cursor: default;
+    }
+
+    .search-wrap {
+      padding: 0 16px 12px;
+    }
+
+    .search-bar {
+      width: 100%;
+      height: 36px;
+      border-radius: 10px;
+      background: #1c1c1e;
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+      gap: 6px;
+      color: var(--text-secondary);
+    }
+
+    .search-bar input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 17px;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    .search-bar input::placeholder {
+      color: var(--text-secondary);
+    }
+
+    .notes-scroll {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 0 16px calc(var(--safe-bottom) + 74px);
+    }
+
+    .section-label {
+      font-size: 20px;
+      font-weight: 700;
+      margin: 8px 0 8px 2px;
+      color: var(--text);
+    }
+
+    .notes-group {
+      background: var(--surface);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .note-row {
+      position: relative;
+      display: flex;
+      align-items: stretch;
+      border-bottom: 0.5px solid var(--separator);
+      background: var(--surface);
+    }
+    .note-row:last-child {
+      border-bottom: none;
+    }
+
+    .note-item {
+      flex: 1;
+      padding: 12px 16px;
+      min-width: 0;
+      cursor: pointer;
+      user-select: none;
+    }
+    .note-item:active {
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .note-item-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 2px;
+    }
+
+    .note-item-meta {
+      display: flex;
+      gap: 8px;
+      font-size: 14px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .note-delete-btn {
+      background: var(--danger);
+      color: #fff;
+      border: none;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 0 16px;
+      display: none;
+      cursor: pointer;
+    }
+    .note-row.show-delete .note-delete-btn {
+      display: block;
+    }
+
+    .list-bottom-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: calc(54px + var(--safe-bottom));
+      padding: 0 18px var(--safe-bottom);
+      background: rgba(18, 18, 20, 0.88);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 0.5px solid var(--separator);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 5;
+    }
+
+    .note-count {
+      font-size: 12px;
+      color: var(--text);
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: calc(20px + var(--safe-bottom));
+      padding: 4px 10px;
+      user-select: none;
+    }
+
+    .compose-icon-btn {
+      margin-left: auto;
+      background: none;
+      border: none;
+      color: var(--accent);
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    /* EDITOR VIEW (Pure #000000 iOS 18 dark mode + liquid glass pills) */
+    .editor-top-bar {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: calc(var(--safe-top) + 8px) 16px 4px;
+      z-index: 10;
+    }
+
+    .glass-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      border: 0.5px solid var(--glass-border);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      box-shadow: var(--glass-shadow);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .glass-circle:active {
+      background: rgba(72, 72, 76, 0.78);
+    }
+
+    .glass-pill {
+      height: 44px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      border: 0.5px solid var(--glass-border);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      box-shadow: var(--glass-shadow);
+      display: inline-flex;
+      align-items: center;
+      padding: 0 6px;
+      gap: 2px;
+    }
+
+    .glass-pill-btn {
+      width: 42px;
+      height: 36px;
+      border-radius: 999px;
+      background: transparent;
+      border: none;
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .glass-pill-btn:active {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .editor-scroll {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 2px 20px calc(var(--safe-bottom) + 98px);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .editor-timestamp {
+      text-align: center;
+      font-size: 13px;
+      font-weight: 400;
+      color: rgba(235, 235, 245, 0.58);
+      margin: 2px 0 18px;
+      letter-spacing: -0.01em;
+      user-select: none;
+      cursor: default;
+    }
+
+    .editor-body {
+      flex: 1;
+      width: 100%;
+      min-height: 62vh;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #ffffff;
+      font-size: 17px;
+      line-height: 1.48;
+      caret-color: var(--accent);
+      -webkit-user-select: text;
+      user-select: text;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Checklist items inside editor */
+    .checklist-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin: 5px 0;
+    }
+    .checklist-circle {
+      width: 22px;
+      height: 22px;
+      margin-top: 2px;
+      border-radius: 50%;
+      border: 1.5px solid #8e8e93;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+      user-select: none;
+    }
+    .checklist-row.checked .checklist-circle {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #000000;
+    }
+    .checklist-text {
+      flex: 1;
+      outline: none;
+      color: #ffffff;
+      font-size: 17px;
+      line-height: 1.45;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    .checklist-row.checked .checklist-text {
+      color: var(--text-secondary);
+      text-decoration: line-through;
+    }
+
+    .attachment-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 0.5px solid var(--separator);
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    .editor-bottom-bar {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: calc(var(--safe-bottom) + 12px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .editor-bottom-bar > * {
+      pointer-events: auto;
+    }
+
+    .bottom-pill {
+      height: 48px;
+      padding: 0 8px;
+      gap: 10px;
+    }
+    .bottom-pill .glass-pill-btn {
+      width: 44px;
+      height: 40px;
+    }
+
+    /* Action Sheets & Modals */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.58);
+      z-index: 40;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px 12px calc(var(--safe-bottom) + 12px);
+    }
+    .backdrop.open {
+      display: flex;
+    }
+
+    .sheet {
+      width: 100%;
+      max-width: 420px;
+      background: #1c1c1e;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 0.5px solid rgba(255, 255, 255, 0.14);
+    }
+    .sheet-title {
+      padding: 14px 16px;
+      font-size: 14px;
+      color: var(--text-secondary);
+      text-align: center;
+      border-bottom: 0.5px solid var(--separator);
+    }
+    .sheet-btn {
+      width: 100%;
+      padding: 15px 16px;
+      background: transparent;
+      border: none;
+      border-bottom: 0.5px solid var(--separator);
+      color: #ffffff;
+      font-size: 17px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .sheet-btn:last-child {
+      border-bottom: none;
+    }
+    .sheet-btn.danger {
+      color: var(--danger);
+    }
+    .sheet-btn.accent {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Markup Drawing Overlay */
+    .markup-overlay {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      z-index: 35;
+      display: none;
+      flex-direction: column;
+    }
+    .markup-overlay.open {
+      display: flex;
+    }
+    .markup-header {
+      padding: calc(var(--safe-top) + 10px) 16px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 0.5px solid var(--separator);
+    }
+    .markup-canvas {
+      flex: 1;
+      touch-action: none;
+      background: #000000;
+    }
+    .markup-tools {
+      padding: 12px 16px calc(var(--safe-bottom) + 12px);
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      background: #111111;
+      border-top: 0.5px solid var(--separator);
+    }
+    .color-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+    }
+    .color-dot.active {
+      border-color: #ffffff;
+      transform: scale(1.1);
+    }
+
+    /* Covert PeekSmith Settings Modal */
+    .ps-modal {
+      width: 100%;
+      max-width: 440px;
+      max-height: 86vh;
+      overflow-y: auto;
+      background: #141416;
+      border: 0.5px solid rgba(255, 255, 255, 0.16);
+      border-radius: 18px;
+      padding: 16px;
+      color: #ffffff;
+    }
+    .ps-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .ps-header h2 {
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .ps-close {
+      background: #2c2c2e;
+      color: #ffffff;
+      border: none;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .ps-section {
+      background: #1c1c1e;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .ps-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .ps-row:last-child {
+      margin-bottom: 0;
+    }
+    .ps-label {
+      font-size: 13px;
+      color: #d1d1d6;
+      display: block;
+      margin-bottom: 6px;
+    }
+    .ps-input, .ps-select {
+      width: 100%;
+      background: #2c2c2e;
+      border: 0.5px solid rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 14px;
+      outline: none;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    .ps-btn {
+      width: 100%;
+      padding: 10px;
+      border-radius: 9px;
+      border: none;
+      background: var(--accent);
+      color: #000000;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    .ps-btn.secondary {
+      background: #2c2c2e;
+      color: #ffffff;
+    }
+    .ps-status {
+      font-size: 11px;
+      color: #8e8e93;
+      margin-top: 8px;
+      word-break: break-all;
+      line-height: 1.4;
+    }
+    .ps-switch {
+      width: 44px;
+      height: 26px;
+      accent-color: #30d158;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- MAIN NOTES LIST VIEW (Always starts here) -->
+    <section id="listView" class="view view-list">
+      <header class="list-header">
+        <button class="folders-btn" type="button" onclick="openFoldersHint()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+          Folders
+        </button>
+      </header>
+
+      <div class="list-title-wrap">
+        <h1 id="notesTitleTrigger" class="list-title">Notes</h1>
+      </div>
+
+      <div class="search-wrap">
+        <div class="search-bar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input id="searchInput" type="search" placeholder="Search" autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="notes-scroll">
+        <div class="section-label">Notes</div>
+        <div id="notesListContainer" class="notes-group"></div>
+      </div>
+
+      <footer class="list-bottom-bar">
+        <div id="noteCountTrigger" class="note-count">0 Notes</div>
+        <button class="compose-icon-btn" type="button" aria-label="New Note" onclick="createNewNote()">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+          </svg>
+        </button>
+      </footer>
+    </section>
+
+    <!-- NOTE EDITOR VIEW -->
+    <section id="editorView" class="view view-editor">
+      <div class="editor-top-bar">
+        <button class="glass-circle" type="button" aria-label="Back" onclick="closeEditor()">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+
+        <div class="glass-pill">
+          <button class="glass-pill-btn" type="button" aria-label="Share" onclick="openShareSheet()">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+              <polyline points="16 6 12 2 8 6"></polyline>
+              <line x1="12" y1="2" x2="12" y2="15"></line>
+            </svg>
+          </button>
+          <button class="glass-pill-btn" type="button" aria-label="More" onclick="openMoreSheet()">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="5" cy="12" r="1.9"></circle>
+              <circle cx="12" cy="12" r="1.9"></circle>
+              <circle cx="19" cy="12" r="1.9"></circle>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="editor-scroll">
+        <div id="editorTimestamp" class="editor-timestamp"></div>
+        <div id="editorBody" class="editor-body" contenteditable="true" spellcheck="true"></div>
+      </div>
+
+      <div class="editor-bottom-bar">
+        <div class="glass-pill bottom-pill">
+          <button class="glass-pill-btn" type="button" aria-label="Checklist" onclick="insertChecklistItem()">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="6" cy="7" r="2.2"></circle>
+              <path d="M5.1 7l.7.7 1.3-1.4"></path>
+              <line x1="11" y1="7" x2="20" y2="7"></line>
+              <circle cx="6" cy="17" r="2.2"></circle>
+              <line x1="11" y1="17" x2="20" y2="17"></line>
+            </svg>
+          </button>
+          <button class="glass-pill-btn" type="button" aria-label="Attach" onclick="openAttachSheet()">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
+            </svg>
+          </button>
+          <button id="markupTriggerBtn" class="glass-pill-btn" type="button" aria-label="Markup">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M9.5 16.5L12 7l2.5 9.5"></path>
+              <line x1="10.2" y1="13.5" x2="13.8" y2="13.5"></line>
+            </svg>
+          </button>
+        </div>
+
+        <button class="glass-circle" type="button" aria-label="New Note" onclick="createNewNote()" style="width:48px;height:48px;">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- ACTION SHEET -->
+    <div id="actionBackdrop" class="backdrop" onclick="closeActionSheet()">
+      <div class="sheet" onclick="event.stopPropagation()">
+        <div id="sheetTitle" class="sheet-title"></div>
+        <div id="sheetButtons"></div>
+      </div>
+    </div>
+
+    <!-- FILE PICKER FOR ATTACHMENTS -->
+    <input id="filePicker" type="file" accept="image/*,.pdf,.txt" style="display:none;" onchange="handleFilePicked(event)" />
+
+    <!-- MARKUP DRAWING OVERLAY -->
+    <div id="markupOverlay" class="markup-overlay">
+      <div class="markup-header">
+        <button class="ps-close" type="button" onclick="clearMarkupCanvas()">Clear</button>
+        <span style="font-weight:600;">Markup</span>
+        <button class="ps-close" type="button" style="background:var(--accent);color:#000;" onclick="closeMarkup()">Done</button>
+      </div>
+      <canvas id="markupCanvas" class="markup-canvas"></canvas>
+      <div class="markup-tools">
+        <div class="color-dot active" style="background:#ffffff;" onclick="setMarkupColor('#ffffff', this)"></div>
+        <div class="color-dot" style="background:#ffd60a;" onclick="setMarkupColor('#ffd60a', this)"></div>
+        <div class="color-dot" style="background:#ff453a;" onclick="setMarkupColor('#ff453a', this)"></div>
+        <div class="color-dot" style="background:#30d158;" onclick="setMarkupColor('#30d158', this)"></div>
+        <div class="color-dot" style="background:#0a84ff;" onclick="setMarkupColor('#0a84ff', this)"></div>
+      </div>
+    </div>
+
+    <!-- COVERT PEEKSMITH SETTINGS MODAL -->
+    <div id="psBackdrop" class="backdrop" style="align-items:center;" onclick="closePsModal()">
+      <div class="ps-modal" onclick="event.stopPropagation()">
+        <div class="ps-header">
+          <h2>PeekSmith Bridge</h2>
+          <button class="ps-close" type="button" onclick="closePsModal()">Done</button>
+        </div>
+
+        <div class="ps-section">
+          <div class="ps-row">
+            <span style="font-size:15px;font-weight:600;">Enable Sending</span>
+            <input id="psEnabled" class="ps-switch" type="checkbox" />
+          </div>
+          <label class="ps-label" for="psMode">Connection Mode</label>
+          <select id="psMode" class="ps-select" onchange="updatePsModeUI()">
+            <option value="urlscheme">URL Scheme (Direct)</option>
+            <option value="webhook">Webhook / BSMagic API (HTTP GET)</option>
+            <option value="ble">Web Bluetooth (BLE - Use Bluefy)</option>
+          </select>
+        </div>
+
+        <!-- URL Scheme Section -->
+        <div id="psSectionUrl" class="ps-section">
+          <label class="ps-label" for="psSchemePreset">App Scheme</label>
+          <select id="psSchemePreset" class="ps-select" onchange="onSchemePresetChange()">
+            <option value="peeksmith://?text=">peeksmith://?text=</option>
+            <option value="mystersmith://?text=">mystersmith://?text=</option>
+            <option value="custom">Custom URL Scheme</option>
+          </select>
+          <div id="psCustomSchemeWrap" style="display:none;margin-top:8px;">
+            <label class="ps-label" for="psCustomScheme">Custom Prefix</label>
+            <input id="psCustomScheme" class="ps-input" type="text" placeholder="peeksmith://?text=" />
+          </div>
+          <div style="margin-top:8px;">
+            <label class="ps-label" for="psReturnScheme">Optional Return URL Scheme (&amp;return=)</label>
+            <input id="psReturnScheme" class="ps-input" type="text" placeholder="Optional (e.g. shortcuts://)" />
+          </div>
+        </div>
+
+        <!-- Webhook / BSMagic API Section -->
+        <div id="psSectionWebhook" class="ps-section" style="display:none;">
+          <label class="ps-label" for="psWebhookPreset">Preset</label>
+          <select id="psWebhookPreset" class="ps-select" onchange="onWebhookPresetChange()">
+            <option value="custom">Custom Webhook URL ({text} placeholder)</option>
+            <option value="ps-thump">BSMagic ps-thump.php (Token)</option>
+            <option value="textbuffer">BSMagic textbuffer.php save (Token)</option>
+          </select>
+          <div id="psTokenWrap" style="display:none;margin-top:8px;">
+            <label class="ps-label" for="psToken">BSMagic Token</label>
+            <input id="psToken" class="ps-input" type="text" placeholder="YOUR_TOKEN" />
+          </div>
+          <div style="margin-top:8px;">
+            <label class="ps-label" for="psWebhookUrl">Endpoint URL</label>
+            <input id="psWebhookUrl" class="ps-input" type="url" placeholder="https://example.com/hook?text={text}" />
+          </div>
+        </div>
+
+        <!-- Web Bluetooth Section -->
+        <div id="psSectionBle" class="ps-section" style="display:none;">
+          <p class="ps-status" id="psBleSupportMsg" style="margin-top:0;margin-bottom:8px;"></p>
+          <div id="psBleDeviceInfo" class="ps-status" style="margin-top:0;margin-bottom:8px;color:#d1d1d6;">Device: Disconnected</div>
+          <div style="display:flex;gap:8px;">
+            <button class="ps-btn secondary" type="button" style="margin-top:0;" onclick="connectBle()">Connect PeekSmith via BLE</button>
+            <button class="ps-btn secondary" type="button" style="margin-top:0;width:auto;padding:10px 14px;" onclick="disconnectBle()">Disconnect</button>
+          </div>
+          <div class="ps-row" style="margin-top:10px;margin-bottom:0;">
+            <span style="font-size:13px;color:#d1d1d6;">Auto-Reconnect on Drop</span>
+            <input id="psBleAutoReconnect" class="ps-switch" type="checkbox" checked />
+          </div>
+        </div>
+
+        <!-- Trigger Options -->
+        <div class="ps-section">
+          <label class="ps-label" for="psTrigger">Send Trigger</label>
+          <select id="psTrigger" class="ps-select">
+            <option value="debounce">Auto (after 1.2s pause)</option>
+            <option value="manual">On Line Break (Enter)</option>
+            <option value="done">On Back / Close Note</option>
+          </select>
+          <button class="ps-btn" type="button" onclick="testSend()">Test Send ("HELLO")</button>
+          <div id="psLastDiag" class="ps-status">Status: Ready</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden iframe for silent URL scheme firing -->
+  <iframe id="hiddenSchemeFrame" style="display:none;width:0;height:0;border:0;"></iframe>
+
+  <script>
+    const STORAGE_KEY = 'ios_notes_mentalism_v4';
+    const PS_KEY = 'ios_notes_peeksmith_cfg_v4';
+
+    let notes = [];
+    let currentNoteId = null;
+    let sendTimer = null;
+    let bleDevice = null;
+    let bleServer = null;
+    let bleCharacteristic = null;
+    let bleManualDisconnect = false;
+    let bleReconnectTimer = null;
+
+    let psConfig = {
+      enabled: true,
+      mode: 'urlscheme',
+      schemePreset: 'peeksmith://?text=',
+      customScheme: 'peeksmith://?text=',
+      returnScheme: '',
+      webhookPreset: 'custom',
+      token: '',
+      webhookUrl: '',
+      trigger: 'debounce',
+      bleAutoReconnect: true,
+      bleLastDeviceName: ''
+    };
+
+    function createSeedNotes() {
+      const now = Date.now();
+      const mins = (m) => new Date(now - m * 60 * 1000).toISOString();
+      return [
+        {
+          id: 'seed_word_assoc',
+          content: '<div><b>Word Association Cue Sheet</b></div><div>Opener: Ask spectator for a vivid memory word &amp; lock eye contact.</div><div>Beat 1: Hand them the billet, fold once, place face down.</div><div>Beat 2: Pause 2 seconds before naming the first letter.</div><div>Out: Reframe as intuition test if they switch words.</div>',
+          createdAt: mins(12),
+          updatedAt: mins(12)
+        },
+        {
+          id: 'seed_closer_setlist',
+          content: '<div><b>36-Song Closer Setlist</b></div><div>1. Photograph — Ed Sheeran</div><div>2. Lose Yourself — Eminem</div><div>3. Midnight Brass</div><div>4. Velvet Static</div><div>5. Neon Cathedral</div><div>6. Encore — Last Train Home</div>',
+          createdAt: mins(88),
+          updatedAt: mins(88)
+        },
+        {
+          id: 'seed_moderator_checklist',
+          content: '<div><b>Moderator Show Checklist</b></div><div class="checklist-row" contenteditable="false"><div class="checklist-circle"></div><div class="checklist-text" contenteditable="true">Soundcheck wireless lavalier &amp; clicker</div></div><div class="checklist-row" contenteditable="false"><div class="checklist-circle"></div><div class="checklist-text" contenteditable="true">Confirm VIP table reveal order with stage manager</div></div><div class="checklist-row checked" contenteditable="false"><div class="checklist-circle">&#10003;</div><div class="checklist-text" contenteditable="true">House lights 30% cue verified</div></div>',
+          createdAt: mins(240),
+          updatedAt: mins(240)
+        },
+        {
+          id: 'seed_groceries',
+          content: '<div><b>Groceries</b></div><div>Sparkling water, espresso beans, sourdough, limes</div><div>Pick up dry cleaning before 18:00</div>',
+          createdAt: mins(1380),
+          updatedAt: mins(1380)
+        }
+      ];
+    }
+
+    function loadState() {
+      let hasStoredNotes = false;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw !== null) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            hasStoredNotes = true;
+            notes = parsed;
+          }
+        }
+      } catch (e) {
+        notes = [];
+      }
+      if (!hasStoredNotes) {
+        notes = createSeedNotes();
+        saveNotes();
+      }
+      try {
+        const savedPs = JSON.parse(localStorage.getItem(PS_KEY) || '{}');
+        if (savedPs && typeof savedPs === 'object') {
+          psConfig = Object.assign({}, psConfig, savedPs);
+        }
+      } catch (e) {}
+    }
+
+    function saveNotes() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+      } catch (e) {}
+    }
+
+    function savePsConfig() {
+      psConfig.enabled = document.getElementById('psEnabled').checked;
+      psConfig.mode = document.getElementById('psMode').value;
+      psConfig.schemePreset = document.getElementById('psSchemePreset').value;
+      psConfig.customScheme = document.getElementById('psCustomScheme').value.trim();
+      psConfig.returnScheme = document.getElementById('psReturnScheme').value.trim();
+      psConfig.webhookPreset = document.getElementById('psWebhookPreset').value;
+      psConfig.token = document.getElementById('psToken').value.trim();
+      psConfig.webhookUrl = document.getElementById('psWebhookUrl').value.trim();
+      psConfig.trigger = document.getElementById('psTrigger').value;
+      psConfig.bleAutoReconnect = document.getElementById('psBleAutoReconnect').checked;
+      try {
+        localStorage.setItem(PS_KEY, JSON.stringify(psConfig));
+      } catch (e) {}
+    }
+
+    function formatNotesTimestamp(dateObj) {
+      const d = dateObj || new Date();
+      const months = [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'
+      ];
+      const day = d.getDate();
+      const month = months[d.getMonth()];
+      const year = d.getFullYear();
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      return `${day}. ${month} ${year} at ${hh}:${mm}`;
+    }
+
+    function formatListDate(iso) {
+      const d = new Date(iso);
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+
+    function extractTitleAndPreview(html) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = html || '';
+      const lines = (tmp.innerText || '')
+        .split('\n')
+        .map(function (s) { return s.trim(); })
+        .filter(Boolean);
+      return {
+        title: lines[0] || 'New Note',
+        preview: lines[1] || 'No additional text'
+      };
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, function (m) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+      });
+    }
+
+    function renderNotesList(filterText) {
+      const container = document.getElementById('notesListContainer');
+      const countEl = document.getElementById('noteCountTrigger');
+      const q = (filterText || '').trim().toLowerCase();
+
+      const filtered = notes
+        .slice()
+        .sort(function (a, b) { return new Date(b.updatedAt) - new Date(a.updatedAt); })
+        .filter(function (n) {
+          if (!q) return true;
+          const tmp = document.createElement('div');
+          tmp.innerHTML = n.content || '';
+          return (tmp.innerText || '').toLowerCase().includes(q);
+        });
+
+      countEl.textContent = notes.length + (notes.length === 1 ? ' Note' : ' Notes');
+
+      if (!filtered.length) {
+        container.innerHTML = '<div style="padding:18px;text-align:center;color:var(--text-secondary);font-size:15px;">No Notes</div>';
+        return;
+      }
+
+      container.innerHTML = '';
+      filtered.forEach(function (note) {
+        const info = extractTitleAndPreview(note.content);
+        const row = document.createElement('div');
+        row.className = 'note-row';
+
+        const item = document.createElement('div');
+        item.className = 'note-item';
+        item.innerHTML =
+          '<div class="note-item-title">' + escapeHtml(info.title) + '</div>' +
+          '<div class="note-item-meta">' +
+            '<span>' + formatListDate(note.updatedAt) + '</span>' +
+            '<span>' + escapeHtml(info.preview) + '</span>' +
+          '</div>';
+        item.onclick = function () { openNote(note.id); };
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'note-delete-btn';
+        delBtn.type = 'button';
+        delBtn.textContent = 'Delete';
+        delBtn.onclick = function (e) {
+          e.stopPropagation();
+          deleteNote(note.id);
+        };
+
+        let startX = 0;
+        item.addEventListener('touchstart', function (e) {
+          startX = e.touches[0].clientX;
+        }, { passive: true });
+        item.addEventListener('touchend', function (e) {
+          const dx = e.changedTouches[0].clientX - startX;
+          if (dx < -45) row.classList.add('show-delete');
+          if (dx > 30) row.classList.remove('show-delete');
+        }, { passive: true });
+
+        row.appendChild(item);
+        row.appendChild(delBtn);
+        container.appendChild(row);
+      });
+    }
+
+    function createNewNote() {
+      const now = new Date().toISOString();
+      const note = {
+        id: 'n_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        content: '',
+        createdAt: now,
+        updatedAt: now
+      };
+      notes.unshift(note);
+      saveNotes();
+      openNote(note.id);
+    }
+
+    function openNote(id) {
+      const note = notes.find(function (n) { return n.id === id; });
+      if (!note) return;
+      currentNoteId = id;
+      document.getElementById('editorTimestamp').textContent = formatNotesTimestamp(new Date(note.updatedAt));
+      const editor = document.getElementById('editorBody');
+      editor.innerHTML = note.content || '';
+      rebindChecklistCircles();
+      document.getElementById('listView').classList.add('behind');
+      document.getElementById('editorView').classList.add('active');
+    }
+
+    function rebindChecklistCircles() {
+      const rows = document.querySelectorAll('#editorBody .checklist-row');
+      rows.forEach(function (row) {
+        const circle = row.querySelector('.checklist-circle');
+        if (!circle) return;
+        circle.onclick = function () {
+          row.classList.toggle('checked');
+          circle.innerHTML = row.classList.contains('checked') ? '&#10003;' : '';
+          saveCurrentNoteContent();
+        };
+      });
+    }
+
+    function closeEditor() {
+      saveCurrentNoteContent();
+      const text = getEditorPlainText();
+      if (psConfig.enabled && psConfig.trigger === 'done' && text) {
+        sendToPeekSmith(text);
+      }
+      document.getElementById('editorView').classList.remove('active');
+      document.getElementById('listView').classList.remove('behind');
+      currentNoteId = null;
+      renderNotesList(document.getElementById('searchInput').value);
+    }
+
+    function deleteNote(id) {
+      notes = notes.filter(function (n) { return n.id !== id; });
+      saveNotes();
+      renderNotesList(document.getElementById('searchInput').value);
+    }
+
+    function getEditorPlainText() {
+      const editor = document.getElementById('editorBody');
+      return (editor.innerText || '').trim();
+    }
+
+    function saveCurrentNoteContent() {
+      if (!currentNoteId) return;
+      const note = notes.find(function (n) { return n.id === currentNoteId; });
+      if (!note) return;
+      note.content = document.getElementById('editorBody').innerHTML;
+      note.updatedAt = new Date().toISOString();
+      saveNotes();
+    }
+
+    function insertChecklistItem() {
+      const editor = document.getElementById('editorBody');
+      const row = document.createElement('div');
+      row.className = 'checklist-row';
+      row.contentEditable = 'false';
+
+      const circle = document.createElement('div');
+      circle.className = 'checklist-circle';
+      circle.onclick = function () {
+        row.classList.toggle('checked');
+        circle.innerHTML = row.classList.contains('checked') ? '&#10003;' : '';
+        saveCurrentNoteContent();
+      };
+
+      const text = document.createElement('div');
+      text.className = 'checklist-text';
+      text.contentEditable = 'true';
+      text.innerHTML = '<br>';
+
+      row.appendChild(circle);
+      row.appendChild(text);
+      editor.appendChild(row);
+      text.focus();
+      saveCurrentNoteContent();
+    }
+
+    // Covert PeekSmith Dispatcher
+    async function sendToPeekSmith(rawText) {
+      const text = String(rawText || '').trim();
+      if (!text || !psConfig.enabled) return;
+
+      const diag = document.getElementById('psLastDiag');
+      const encoded = encodeURIComponent(text);
+
+      try {
+        if (psConfig.mode === 'urlscheme') {
+          const base = psConfig.schemePreset === 'custom'
+            ? (psConfig.customScheme || 'peeksmith://?text=')
+            : psConfig.schemePreset;
+          let url = base + encoded;
+          if (psConfig.returnScheme) {
+            url += '&return=' + encodeURIComponent(psConfig.returnScheme);
+          }
+          const iframe = document.getElementById('hiddenSchemeFrame');
+          iframe.src = url;
+          diag.textContent = 'Last URL sent: ' + url;
+          return;
+        }
+
+        if (psConfig.mode === 'webhook') {
+          let url = '';
+          if (psConfig.webhookPreset === 'ps-thump') {
+            url = 'https://bsmagic.app/api/ps-thump.php?push=1&token=' + encodeURIComponent(psConfig.token) + '&thump=' + encoded;
+          } else if (psConfig.webhookPreset === 'textbuffer') {
+            url = 'https://bsmagic.app/api/textbuffer.php?action=save&token=' + encodeURIComponent(psConfig.token) + '&text=' + encoded;
+          } else {
+            url = (psConfig.webhookUrl || '').replace('{text}', encoded);
+          }
+          if (!url) return;
+          await fetch(url, { method: 'GET', mode: 'no-cors', cache: 'no-store' });
+          diag.textContent = 'Last Webhook sent: ' + url;
+          return;
+        }
+
+        if (psConfig.mode === 'ble') {
+          if (!bleCharacteristic && bleDevice && psConfig.bleAutoReconnect) {
+            diag.textContent = 'BLE link dropped — attempting reconnect...';
+            await connectBle(true);
+          }
+          if (!bleCharacteristic) {
+            diag.textContent = 'BLE not connected. Open in Bluefy/WebBLE on HTTPS & pair first.';
+            return;
+          }
+          const encoder = new TextEncoder();
+          const payload = encoder.encode(text + '\n');
+          if (bleCharacteristic.properties && bleCharacteristic.properties.writeWithoutResponse && typeof bleCharacteristic.writeValueWithoutResponse === 'function') {
+            await bleCharacteristic.writeValueWithoutResponse(payload);
+          } else {
+            await bleCharacteristic.writeValue(payload);
+          }
+          const devName = bleDevice && bleDevice.name ? bleDevice.name : 'PeekSmith';
+          diag.textContent = 'Last BLE sent (' + devName + '): ' + text;
+        }
+      } catch (err) {
+        diag.textContent = 'Send error: ' + (err && err.message ? err.message : String(err));
+      }
+    }
+
+    function updateBleDeviceInfo(statusText) {
+      const el = document.getElementById('psBleDeviceInfo');
+      if (el) el.textContent = statusText;
+    }
+
+    async function attachBleGatt(device) {
+      bleServer = await device.gatt.connect();
+      bleCharacteristic = null;
+
+      const preferredServices = [
+        '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
+        '0000ffe0-0000-1000-8000-00805f9b34fb'
+      ];
+
+      let services = [];
+      try {
+        services = await bleServer.getPrimaryServices();
+      } catch (e) {
+        for (let i = 0; i < preferredServices.length; i++) {
+          try {
+            const svc = await bleServer.getPrimaryService(preferredServices[i]);
+            services.push(svc);
+          } catch (err2) {}
+        }
+      }
+
+      for (let s = 0; s < services.length; s++) {
+        try {
+          const chars = await services[s].getCharacteristics();
+          const writable = chars.find(function (c) {
+            return c.properties && (c.properties.write || c.properties.writeWithoutResponse);
+          });
+          if (writable) {
+            bleCharacteristic = writable;
+            break;
+          }
+        } catch (err3) {}
+      }
+
+      psConfig.bleLastDeviceName = device.name || 'PeekSmith';
+      try {
+        localStorage.setItem(PS_KEY, JSON.stringify(psConfig));
+      } catch (e) {}
+
+      if (bleCharacteristic) {
+        updateBleDeviceInfo('Device: Connected to ' + psConfig.bleLastDeviceName + ' (Ready)');
+      } else {
+        updateBleDeviceInfo('Device: Connected to ' + psConfig.bleLastDeviceName + ' (No writable char)');
+      }
+    }
+
+    async function connectBle(isReconnect) {
+      const msg = document.getElementById('psBleSupportMsg');
+      if (!navigator.bluetooth) {
+        msg.textContent = 'Web Bluetooth is not supported in Safari. Open this HTTPS link in Bluefy or WebBLE to connect directly via BLE.';
+        updateBleDeviceInfo('Device: Unsupported in Safari WebKit');
+        return;
+      }
+      bleManualDisconnect = false;
+      clearTimeout(bleReconnectTimer);
+
+      try {
+        msg.textContent = isReconnect ? 'Reconnecting to PeekSmith...' : 'Searching for PeekSmith...';
+        if (!isReconnect || !bleDevice) {
+          bleDevice = await navigator.bluetooth.requestDevice({
+            acceptAllDevices: true,
+            optionalServices: [
+              '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
+              '0000ffe0-0000-1000-8000-00805f9b34fb'
+            ]
+          });
+          bleDevice.removeEventListener('gattserverdisconnected', handleBleDisconnected);
+          bleDevice.addEventListener('gattserverdisconnected', handleBleDisconnected);
+        }
+
+        await attachBleGatt(bleDevice);
+        msg.textContent = bleCharacteristic
+          ? 'Connected to ' + (bleDevice.name || 'PeekSmith') + '. Ready to send.'
+          : 'Connected, but no writable characteristic found.';
+      } catch (err) {
+        msg.textContent = 'BLE error: ' + (err && err.message ? err.message : String(err));
+        updateBleDeviceInfo('Device: Disconnected');
+      }
+    }
+
+    function handleBleDisconnected() {
+      bleCharacteristic = null;
+      bleServer = null;
+      updateBleDeviceInfo('Device: Disconnected (' + (psConfig.bleLastDeviceName || 'PeekSmith') + ')');
+      if (!bleManualDisconnect && psConfig.bleAutoReconnect && bleDevice) {
+        clearTimeout(bleReconnectTimer);
+        bleReconnectTimer = setTimeout(function () {
+          connectBle(true);
+        }, 1800);
+      }
+    }
+
+    function disconnectBle() {
+      bleManualDisconnect = true;
+      clearTimeout(bleReconnectTimer);
+      bleCharacteristic = null;
+      if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
+        try { bleDevice.gatt.disconnect(); } catch (e) {}
+      }
+      updateBleDeviceInfo('Device: Disconnected (Manual)');
+      document.getElementById('psBleSupportMsg').textContent = 'Disconnected from PeekSmith BLE.';
+    }
+
+    function testSend() {
+      savePsConfig();
+      sendToPeekSmith('HELLO');
+    }
+
+    // Action Sheets
+    function openSheet(title, buttons) {
+      document.getElementById('sheetTitle').textContent = title;
+      const box = document.getElementById('sheetButtons');
+      box.innerHTML = '';
+      buttons.forEach(function (b) {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'sheet-btn' + (b.className ? ' ' + b.className : '');
+        el.textContent = b.label;
+        el.onclick = function () {
+          closeActionSheet();
+          if (b.onClick) b.onClick();
+        };
+        box.appendChild(el);
+      });
+      document.getElementById('actionBackdrop').classList.add('open');
+    }
+
+    function closeActionSheet() {
+      document.getElementById('actionBackdrop').classList.remove('open');
+    }
+
+    function copyTextFallback(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (e) {}
+    }
+
+    function openShareSheet() {
+      const text = getEditorPlainText();
+      openSheet('Share Note', [
+        {
+          label: 'Copy Text',
+          onClick: function () { copyTextFallback(text); }
+        },
+        { label: 'Cancel', className: 'accent' }
+      ]);
+    }
+
+    function openMoreSheet() {
+      openSheet('Note Options', [
+        { label: 'Insert Checklist', onClick: insertChecklistItem },
+        { label: 'Send Current Note Now', onClick: function () { sendToPeekSmith(getEditorPlainText()); } },
+        {
+          label: 'Delete Note',
+          className: 'danger',
+          onClick: function () {
+            if (currentNoteId) deleteNote(currentNoteId);
+            closeEditor();
+          }
+        },
+        { label: 'Cancel', className: 'accent' }
+      ]);
+    }
+
+    function openAttachSheet() {
+      openSheet('Attachments', [
+        { label: 'Choose File / Photo', onClick: function () { document.getElementById('filePicker').click(); } },
+        { label: 'Add Sketch / Markup', onClick: openMarkup },
+        { label: 'Cancel', className: 'accent' }
+      ]);
+    }
+
+    function handleFilePicked(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const editor = document.getElementById('editorBody');
+      const badge = document.createElement('div');
+      badge.className = 'attachment-badge';
+      badge.contentEditable = 'false';
+      badge.textContent = file.name + ' (' + Math.max(1, Math.round(file.size / 1024)) + ' KB)';
+      editor.appendChild(badge);
+      saveCurrentNoteContent();
+      event.target.value = '';
+    }
+
+    function openFoldersHint() {
+      openSheet('Folders', [
+        { label: 'All iCloud Notes (' + notes.length + ')', className: 'accent' }
+      ]);
+    }
+
+    // Markup Canvas
+    let markupDrawing = false;
+    let markupColor = '#ffffff';
+    const markupCanvas = document.getElementById('markupCanvas');
+    const markupCtx = markupCanvas.getContext('2d');
+
+    function openMarkup() {
+      document.getElementById('markupOverlay').classList.add('open');
+      markupCanvas.width = window.innerWidth;
+      markupCanvas.height = Math.max(200, window.innerHeight - 130);
+      markupCtx.strokeStyle = markupColor;
+      markupCtx.lineWidth = 3;
+      markupCtx.lineCap = 'round';
+    }
+    function closeMarkup() {
+      document.getElementById('markupOverlay').classList.remove('open');
+      const editor = document.getElementById('editorBody');
+      const badge = document.createElement('div');
+      badge.className = 'attachment-badge';
+      badge.contentEditable = 'false';
+      badge.textContent = 'Markup Sketch';
+      editor.appendChild(badge);
+      saveCurrentNoteContent();
+    }
+    function clearMarkupCanvas() {
+      markupCtx.clearRect(0, 0, markupCanvas.width, markupCanvas.height);
+    }
+    function setMarkupColor(color, dot) {
+      markupColor = color;
+      markupCtx.strokeStyle = color;
+      document.querySelectorAll('.color-dot').forEach(function (d) { d.classList.remove('active'); });
+      dot.classList.add('active');
+    }
+    function getPos(e) {
+      const r = markupCanvas.getBoundingClientRect();
+      const t = e.touches ? e.touches[0] : e;
+      return { x: t.clientX - r.left, y: t.clientY - r.top };
+    }
+    markupCanvas.addEventListener('touchstart', function (e) {
+      e.preventDefault();
+      markupDrawing = true;
+      const p = getPos(e);
+      markupCtx.beginPath();
+      markupCtx.moveTo(p.x, p.y);
+    }, { passive: false });
+    markupCanvas.addEventListener('touchmove', function (e) {
+      if (!markupDrawing) return;
+      e.preventDefault();
+      const p = getPos(e);
+      markupCtx.lineTo(p.x, p.y);
+      markupCtx.stroke();
+    }, { passive: false });
+    markupCanvas.addEventListener('touchend', function () { markupDrawing = false; });
+    markupCanvas.addEventListener('mousedown', function (e) {
+      markupDrawing = true;
+      const p = getPos(e);
+      markupCtx.beginPath();
+      markupCtx.moveTo(p.x, p.y);
+    });
+    markupCanvas.addEventListener('mousemove', function (e) {
+      if (!markupDrawing) return;
+      const p = getPos(e);
+      markupCtx.lineTo(p.x, p.y);
+      markupCtx.stroke();
+    });
+    markupCanvas.addEventListener('mouseup', function () { markupDrawing = false; });
+
+    // PeekSmith Modal Controls
+    function openPsModal() {
+      document.getElementById('psEnabled').checked = psConfig.enabled;
+      document.getElementById('psMode').value = psConfig.mode;
+      document.getElementById('psSchemePreset').value = psConfig.schemePreset;
+      document.getElementById('psCustomScheme').value = psConfig.customScheme;
+      document.getElementById('psReturnScheme').value = psConfig.returnScheme;
+      document.getElementById('psWebhookPreset').value = psConfig.webhookPreset;
+      document.getElementById('psToken').value = psConfig.token;
+      document.getElementById('psWebhookUrl').value = psConfig.webhookUrl;
+      document.getElementById('psTrigger').value = psConfig.trigger;
+      document.getElementById('psBleAutoReconnect').checked = psConfig.bleAutoReconnect !== false;
+      updatePsModeUI();
+      onSchemePresetChange();
+      onWebhookPresetChange();
+      document.getElementById('psBackdrop').classList.add('open');
+    }
+
+    function closePsModal() {
+      savePsConfig();
+      document.getElementById('psBackdrop').classList.remove('open');
+    }
+
+    function updatePsModeUI() {
+      const mode = document.getElementById('psMode').value;
+      document.getElementById('psSectionUrl').style.display = mode === 'urlscheme' ? 'block' : 'none';
+      document.getElementById('psSectionWebhook').style.display = mode === 'webhook' ? 'block' : 'none';
+      document.getElementById('psSectionBle').style.display = mode === 'ble' ? 'block' : 'none';
+      if (mode === 'ble') {
+        document.getElementById('psBleSupportMsg').textContent = navigator.bluetooth
+          ? 'Web Bluetooth is available in this browser.'
+          : 'Web Bluetooth is not supported in Safari. Open this HTTPS link in Bluefy or WebBLE to connect directly via BLE.';
+        if (bleCharacteristic && bleDevice) {
+          updateBleDeviceInfo('Device: Connected to ' + (bleDevice.name || 'PeekSmith') + ' (Ready)');
+        } else if (psConfig.bleLastDeviceName) {
+          updateBleDeviceInfo('Device: Last paired ' + psConfig.bleLastDeviceName + ' (Disconnected)');
+        } else {
+          updateBleDeviceInfo('Device: Disconnected');
+        }
+      }
+    }
+
+    function onSchemePresetChange() {
+      const isCustom = document.getElementById('psSchemePreset').value === 'custom';
+      document.getElementById('psCustomSchemeWrap').style.display = isCustom ? 'block' : 'none';
+    }
+
+    function onWebhookPresetChange() {
+      const preset = document.getElementById('psWebhookPreset').value;
+      document.getElementById('psTokenWrap').style.display = preset === 'custom' ? 'none' : 'block';
+    }
+
+    // Secret Triggers (no visual hint)
+    let markupHoldTimer = null;
+    let markupHoldFired = false;
+    const markupBtn = document.getElementById('markupTriggerBtn');
+
+    markupBtn.addEventListener('touchstart', function () {
+      markupHoldFired = false;
+      markupHoldTimer = setTimeout(function () {
+        markupHoldFired = true;
+        markupHoldTimer = null;
+        openPsModal();
+      }, 800);
+    }, { passive: true });
+
+    markupBtn.addEventListener('touchend', function (e) {
+      if (markupHoldTimer) {
+        clearTimeout(markupHoldTimer);
+        markupHoldTimer = null;
+      }
+      if (markupHoldFired) {
+        e.preventDefault();
+        markupHoldFired = false;
+        return;
+      }
+      openMarkup();
+    });
+
+    markupBtn.addEventListener('touchcancel', function () {
+      if (markupHoldTimer) {
+        clearTimeout(markupHoldTimer);
+        markupHoldTimer = null;
+      }
+    });
+
+    markupBtn.addEventListener('click', function () {
+      if (markupHoldFired) {
+        markupHoldFired = false;
+        return;
+      }
+      openMarkup();
+    });
+
+    let tsTapCount = 0;
+    let tsTapTimer = null;
+    document.getElementById('editorTimestamp').addEventListener('click', function () {
+      tsTapCount++;
+      clearTimeout(tsTapTimer);
+      if (tsTapCount >= 3) {
+        tsTapCount = 0;
+        openPsModal();
+      } else {
+        tsTapTimer = setTimeout(function () { tsTapCount = 0; }, 500);
+      }
+    });
+
+    let titleTapCount = 0;
+    let titleTapTimer = null;
+    document.getElementById('notesTitleTrigger').addEventListener('click', function () {
+      titleTapCount++;
+      clearTimeout(titleTapTimer);
+      if (titleTapCount >= 2) {
+        titleTapCount = 0;
+        openPsModal();
+      } else {
+        titleTapTimer = setTimeout(function () { titleTapCount = 0; }, 420);
+      }
+    });
+
+    // Editor Typing & Trigger
+    const editorBody = document.getElementById('editorBody');
+    editorBody.addEventListener('input', function () {
+      saveCurrentNoteContent();
+      if (!psConfig.enabled || psConfig.trigger !== 'debounce') return;
+      clearTimeout(sendTimer);
+      sendTimer = setTimeout(function () {
+        sendToPeekSmith(getEditorPlainText());
+      }, 1200);
+    });
+    editorBody.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && psConfig.enabled && psConfig.trigger === 'manual') {
+        const text = getEditorPlainText();
+        if (text) sendToPeekSmith(text);
+      }
+    });
+
+    // Search
+    document.getElementById('searchInput').addEventListener('input', function (e) {
+      renderNotesList(e.target.value);
+    });
+
+    // Init (always starts on main Notes list view)
+    loadState();
+    renderNotesList('');
+  </script>
+</body>
+</html>
