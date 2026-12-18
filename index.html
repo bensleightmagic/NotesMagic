@@ -3,1673 +3,1622 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Notes" />
-  <meta name="theme-color" content="#000000" />
-  <title>Notes</title>
+  <title>PixFeed — Community Drawing Gallery</title>
+  <script src="https://cdn.tailwindcss.com"></script>
   <style>
     :root {
-      --bg: #000000;
-      --surface: #1c1c1e;
-      --surface-2: #2c2c2e;
-      --text: #ffffff;
-      --text-secondary: #8e8e93;
-      --accent: #ffd60a;
-      --separator: rgba(255, 255, 255, 0.12);
-      --glass-bg: rgba(44, 44, 46, 0.62);
-      --glass-border: rgba(255, 255, 255, 0.16);
-      --glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.48);
-      --danger: #ff453a;
+      --bg-canvas: #f7f8fc;
+      --bg-card: #ffffff;
+      --ink-primary: #141720;
+      --ink-muted: #646b7d;
+      --accent: #4f46e5;
+      --border-soft: rgba(20, 23, 32, 0.09);
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
 
     * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
       -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      box-sizing: border-box;
     }
 
     html, body {
-      width: 100%;
-      height: 100%;
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
-      overflow: hidden;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    .app {
-      position: relative;
+      margin: 0;
+      padding: 0;
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: var(--bg);
+      background-color: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
-    /* Views */
-    .view {
-      position: absolute;
-      inset: 0;
+    .glass-nav {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: saturate(180%) blur(18px);
+      -webkit-backdrop-filter: saturate(180%) blur(18px);
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .art-surface {
+      background: linear-gradient(160deg, #ffffff 0%, #f4f6fb 100%);
+    }
+
+    .art-surface svg,
+    .art-surface img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .viewer-track {
       display: flex;
-      flex-direction: column;
-      background: var(--bg);
-      transition: transform 0.28s cubic-bezier(0.25, 0.85, 0.35, 1), opacity 0.22s ease;
+      height: 100%;
       will-change: transform;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    .view-list {
-      z-index: 1;
-      transform: translateX(0);
-    }
-    .view-list.behind {
-      transform: translateX(-26%);
-      opacity: 0.4;
+    .viewer-track.dragging {
+      transition: none;
     }
 
-    .view-editor {
-      z-index: 2;
-      transform: translateX(100%);
-      pointer-events: none;
-    }
-    .view-editor.active {
-      transform: translateX(0);
-      pointer-events: auto;
+    .toast-pill {
+      transition: opacity 0.22s ease, transform 0.22s ease;
     }
 
-    /* LIST VIEW */
-    .list-header {
-      padding: calc(var(--safe-top) + 12px) 16px 6px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+    @keyframes kenBurnsSlow {
+      0% { transform: scale(1) translate3d(0, 0, 0); }
+      50% { transform: scale(1.055) translate3d(-1%, -1%, 0); }
+      100% { transform: scale(1) translate3d(0, 0, 0); }
     }
 
-    .folders-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      color: var(--accent);
-      font-size: 17px;
-      background: none;
-      border: none;
-      cursor: pointer;
-      padding: 4px 0;
+    .ken-burns-active {
+      animation: kenBurnsSlow 9s ease-in-out infinite;
     }
 
-    .list-title-wrap {
-      padding: 2px 16px 10px;
+    .slide-fade-in {
+      animation: slideFadeIn 0.42s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    .list-title {
-      font-size: 34px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      color: var(--text);
-      display: inline-block;
-      user-select: none;
-      cursor: default;
-    }
-
-    .search-wrap {
-      padding: 0 16px 12px;
-    }
-
-    .search-bar {
-      width: 100%;
-      height: 36px;
-      border-radius: 10px;
-      background: #1c1c1e;
-      display: flex;
-      align-items: center;
-      padding: 0 10px;
-      gap: 6px;
-      color: var(--text-secondary);
-    }
-
-    .search-bar input {
-      flex: 1;
-      background: transparent;
-      border: none;
-      outline: none;
-      color: var(--text);
-      font-size: 17px;
-      -webkit-user-select: text;
-      user-select: text;
-    }
-    .search-bar input::placeholder {
-      color: var(--text-secondary);
-    }
-
-    .notes-scroll {
-      flex: 1;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      padding: 0 16px calc(var(--safe-bottom) + 74px);
-    }
-
-    .section-label {
-      font-size: 20px;
-      font-weight: 700;
-      margin: 8px 0 8px 2px;
-      color: var(--text);
-    }
-
-    .notes-group {
-      background: var(--surface);
-      border-radius: 12px;
-      overflow: hidden;
-    }
-
-    .note-row {
-      position: relative;
-      display: flex;
-      align-items: stretch;
-      border-bottom: 0.5px solid var(--separator);
-      background: var(--surface);
-    }
-    .note-row:last-child {
-      border-bottom: none;
-    }
-
-    .note-item {
-      flex: 1;
-      padding: 12px 16px;
-      min-width: 0;
-      cursor: pointer;
-      user-select: none;
-    }
-    .note-item:active {
-      background: rgba(255, 255, 255, 0.06);
-    }
-
-    .note-item-title {
-      font-size: 16px;
-      font-weight: 600;
-      color: var(--text);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      margin-bottom: 2px;
-    }
-
-    .note-item-meta {
-      display: flex;
-      gap: 8px;
-      font-size: 14px;
-      color: var(--text-secondary);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .note-delete-btn {
-      background: var(--danger);
-      color: #fff;
-      border: none;
-      font-size: 14px;
-      font-weight: 600;
-      padding: 0 16px;
-      display: none;
-      cursor: pointer;
-    }
-    .note-row.show-delete .note-delete-btn {
-      display: block;
-    }
-
-    .list-bottom-bar {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      height: calc(54px + var(--safe-bottom));
-      padding: 0 18px var(--safe-bottom);
-      background: rgba(18, 18, 20, 0.88);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border-top: 0.5px solid var(--separator);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      z-index: 5;
-    }
-
-    .note-count {
-      font-size: 12px;
-      color: var(--text);
-      position: absolute;
-      left: 50%;
-      transform: translateX(-50%);
-      bottom: calc(20px + var(--safe-bottom));
-      padding: 4px 10px;
-      user-select: none;
-    }
-
-    .compose-icon-btn {
-      margin-left: auto;
-      background: none;
-      border: none;
-      color: var(--accent);
-      width: 40px;
-      height: 40px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-    }
-
-    /* EDITOR VIEW (Pure #000000 iOS dark mode + liquid glass pills) */
-    .editor-top-bar {
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: calc(var(--safe-top) + 8px) 16px 4px;
-      z-index: 10;
-    }
-
-    .glass-circle {
-      width: 44px;
-      height: 44px;
-      border-radius: 999px;
-      background: var(--glass-bg);
-      border: 0.5px solid var(--glass-border);
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
-      box-shadow: var(--glass-shadow);
-      color: #ffffff;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-    }
-    .glass-circle:active {
-      background: rgba(72, 72, 76, 0.78);
-    }
-
-    .glass-pill {
-      height: 44px;
-      border-radius: 999px;
-      background: var(--glass-bg);
-      border: 0.5px solid var(--glass-border);
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
-      box-shadow: var(--glass-shadow);
-      display: inline-flex;
-      align-items: center;
-      padding: 0 6px;
-      gap: 2px;
-    }
-
-    .glass-pill-btn {
-      width: 42px;
-      height: 36px;
-      border-radius: 999px;
-      background: transparent;
-      border: none;
-      color: #ffffff;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-    }
-    .glass-pill-btn:active {
-      background: rgba(255, 255, 255, 0.14);
-    }
-
-    .editor-scroll {
-      flex: 1;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      padding: 2px 20px calc(var(--safe-bottom) + 98px);
-      display: flex;
-      flex-direction: column;
-    }
-
-    .editor-timestamp {
-      text-align: center;
-      font-size: 13px;
-      font-weight: 400;
-      color: rgba(235, 235, 245, 0.58);
-      margin: 2px 0 18px;
-      letter-spacing: -0.01em;
-      user-select: none;
-      cursor: default;
-    }
-
-    .editor-body {
-      flex: 1;
-      width: 100%;
-      min-height: 62vh;
-      background: transparent;
-      border: none;
-      outline: none;
-      color: #ffffff;
-      font-size: 17px;
-      line-height: 1.48;
-      caret-color: var(--accent);
-      -webkit-user-select: text;
-      user-select: text;
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
-
-    /* Checklist items inside editor */
-    .checklist-row {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      margin: 5px 0;
-    }
-    .checklist-circle {
-      width: 22px;
-      height: 22px;
-      margin-top: 2px;
-      border-radius: 50%;
-      border: 1.5px solid #8e8e93;
-      flex-shrink: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 700;
-      user-select: none;
-    }
-    .checklist-row.checked .checklist-circle {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #000000;
-    }
-    .checklist-text {
-      flex: 1;
-      outline: none;
-      color: #ffffff;
-      font-size: 17px;
-      line-height: 1.45;
-      -webkit-user-select: text;
-      user-select: text;
-    }
-    .checklist-row.checked .checklist-text {
-      color: var(--text-secondary);
-      text-decoration: line-through;
-    }
-
-    .attachment-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      margin: 8px 0;
-      padding: 8px 12px;
-      border-radius: 10px;
-      background: var(--surface);
-      border: 0.5px solid var(--separator);
-      color: var(--text-secondary);
-      font-size: 13px;
-    }
-
-    .editor-bottom-bar {
-      position: fixed;
-      left: 16px;
-      right: 16px;
-      bottom: calc(var(--safe-bottom) + 12px);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      z-index: 10;
-      pointer-events: none;
-    }
-    .editor-bottom-bar > * {
-      pointer-events: auto;
-    }
-
-    .bottom-pill {
-      height: 48px;
-      padding: 0 8px;
-      gap: 10px;
-    }
-    .bottom-pill .glass-pill-btn {
-      width: 44px;
-      height: 40px;
-    }
-
-    /* Action Sheets & Modals */
-    .backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.58);
-      z-index: 40;
-      display: none;
-      align-items: flex-end;
-      justify-content: center;
-      padding: 12px 12px calc(var(--safe-bottom) + 12px);
-    }
-    .backdrop.open {
-      display: flex;
-    }
-
-    .sheet {
-      width: 100%;
-      max-width: 420px;
-      background: #1c1c1e;
-      border-radius: 16px;
-      overflow: hidden;
-      border: 0.5px solid rgba(255, 255, 255, 0.14);
-    }
-    .sheet-title {
-      padding: 14px 16px;
-      font-size: 14px;
-      color: var(--text-secondary);
-      text-align: center;
-      border-bottom: 0.5px solid var(--separator);
-    }
-    .sheet-btn {
-      width: 100%;
-      padding: 15px 16px;
-      background: transparent;
-      border: none;
-      border-bottom: 0.5px solid var(--separator);
-      color: #ffffff;
-      font-size: 17px;
-      text-align: center;
-      cursor: pointer;
-    }
-    .sheet-btn:last-child {
-      border-bottom: none;
-    }
-    .sheet-btn.danger {
-      color: var(--danger);
-    }
-    .sheet-btn.accent {
-      color: var(--accent);
-      font-weight: 600;
-    }
-
-    /* Markup Drawing Overlay */
-    .markup-overlay {
-      position: fixed;
-      inset: 0;
-      background: #000000;
-      z-index: 35;
-      display: none;
-      flex-direction: column;
-    }
-    .markup-overlay.open {
-      display: flex;
-    }
-    .markup-header {
-      padding: calc(var(--safe-top) + 10px) 16px 10px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-bottom: 0.5px solid var(--separator);
-    }
-    .markup-canvas {
-      flex: 1;
-      touch-action: none;
-      background: #000000;
-    }
-    .markup-tools {
-      padding: 12px 16px calc(var(--safe-bottom) + 12px);
-      display: flex;
-      justify-content: center;
-      gap: 14px;
-      background: #111111;
-      border-top: 0.5px solid var(--separator);
-    }
-    .color-dot {
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      border: 2px solid transparent;
-      cursor: pointer;
-    }
-    .color-dot.active {
-      border-color: #ffffff;
-      transform: scale(1.1);
-    }
-
-    /* Covert PeekSmith Settings Modal */
-    .ps-modal {
-      width: 100%;
-      max-width: 440px;
-      max-height: 86vh;
-      overflow-y: auto;
-      background: #141416;
-      border: 0.5px solid rgba(255, 255, 255, 0.16);
-      border-radius: 18px;
-      padding: 16px;
-      color: #ffffff;
-    }
-    .ps-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 14px;
-    }
-    .ps-header h2 {
-      font-size: 18px;
-      font-weight: 700;
-    }
-    .ps-close {
-      background: #2c2c2e;
-      color: #ffffff;
-      border: none;
-      border-radius: 999px;
-      padding: 6px 14px;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .ps-section {
-      background: #1c1c1e;
-      border-radius: 12px;
-      padding: 12px;
-      margin-bottom: 12px;
-    }
-    .ps-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 10px;
-    }
-    .ps-row:last-child {
-      margin-bottom: 0;
-    }
-    .ps-label {
-      font-size: 13px;
-      color: #d1d1d6;
-      display: block;
-      margin-bottom: 6px;
-    }
-    .ps-input, .ps-select {
-      width: 100%;
-      background: #2c2c2e;
-      border: 0.5px solid rgba(255, 255, 255, 0.12);
-      color: #ffffff;
-      border-radius: 8px;
-      padding: 9px 10px;
-      font-size: 14px;
-      outline: none;
-      -webkit-user-select: text;
-      user-select: text;
-    }
-    .ps-btn {
-      width: 100%;
-      padding: 10px;
-      border-radius: 9px;
-      border: none;
-      background: var(--accent);
-      color: #000000;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-      margin-top: 8px;
-    }
-    .ps-btn.secondary {
-      background: #2c2c2e;
-      color: #ffffff;
-    }
-    .ps-status {
-      font-size: 11px;
-      color: #8e8e93;
-      margin-top: 8px;
-      word-break: break-all;
-      line-height: 1.4;
-    }
-    .ps-switch {
-      width: 44px;
-      height: 26px;
-      accent-color: #30d158;
+    @keyframes slideFadeIn {
+      from { opacity: 0.28; transform: scale(0.985); }
+      to { opacity: 1; transform: scale(1); }
     }
   </style>
 </head>
 <body>
-  <div class="app">
-    <!-- MAIN NOTES LIST VIEW (Always starts here) -->
-    <section id="listView" class="view view-list">
-      <header class="list-header">
-        <button class="folders-btn" type="button" onclick="openFoldersHint()">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
-          Folders
-        </button>
+  <div id="app" class="relative w-full h-full flex flex-col bg-[var(--bg-canvas)] overflow-hidden">
+    <!-- Subtle Toast -->
+    <div id="spectator-toast" class="toast-pill pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-50 opacity-0 -translate-y-2 px-4 py-2 rounded-full bg-[#141720]/90 text-white text-xs font-medium shadow-lg">
+      Saved
+    </div>
+
+    <!-- ==================== COMMUNITY SLIDESHOW & GALLERY SHELL ==================== -->
+    <div id="main-shell" class="flex-1 flex flex-col h-full overflow-hidden">
+      <!-- Top Community Header -->
+      <header class="glass-nav sticky top-0 z-20 border-b border-[var(--border-soft)] px-4 pb-2.5 space-y-2.5" style="padding-top: max(10px, var(--safe-top));">
+        <div class="flex items-center justify-between gap-2.5">
+          <button id="brand-logo" class="flex items-center gap-2 text-left active:opacity-80">
+            <span class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-500 text-white flex items-center justify-center font-black text-sm shadow-sm">P</span>
+            <span class="text-[22px] font-extrabold tracking-tight bg-gradient-to-r from-slate-900 to-indigo-700 bg-clip-text text-transparent">PixFeed</span>
+          </button>
+
+          <div class="flex-1 max-w-md flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#eef0f6] text-[#646b7d]">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/>
+            </svg>
+            <input id="search-input" type="text" placeholder="Search anime, cartoon, chibi..." class="bg-transparent text-[#141720] placeholder-[#646b7d] text-[13px] w-full outline-none" />
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button id="view-mode-toggle" class="px-3 py-1.5 rounded-full bg-indigo-600 text-white text-[12px] font-bold shadow-sm active:scale-95 transition">
+              Grid View
+            </button>
+            <select id="sort-select" aria-label="Sort artworks" class="hidden sm:block px-2.5 py-1.5 rounded-full bg-[#eef0f6] text-[#141720] text-[12px] font-semibold outline-none cursor-pointer">
+              <option value="trending">Trending</option>
+              <option value="newest">Newest</option>
+              <option value="likes">Most Liked</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Category Pills -->
+        <div id="category-bar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <button data-category="All" class="cat-pill px-3.5 py-1 rounded-full text-[12px] font-semibold bg-[#141720] text-white shrink-0">All</button>
+          <button data-category="Anime" class="cat-pill px-3.5 py-1 rounded-full text-[12px] font-semibold bg-[#eef0f6] text-[#141720] shrink-0">Anime</button>
+          <button data-category="Cartoon" class="cat-pill px-3.5 py-1 rounded-full text-[12px] font-semibold bg-[#eef0f6] text-[#141720] shrink-0">Cartoon</button>
+          <button data-category="Chibi" class="cat-pill px-3.5 py-1 rounded-full text-[12px] font-semibold bg-[#eef0f6] text-[#141720] shrink-0">Chibi</button>
+          <button data-category="Sci-Fi" class="cat-pill px-3.5 py-1 rounded-full text-[12px] font-semibold bg-[#eef0f6] text-[#141720] shrink-0">Sci-Fi</button>
+          <button data-category="Creatures" class="cat-pill px-3.5 py-1 rounded-full text-[12px] font-semibold bg-[#eef0f6] text-[#141720] shrink-0">Creatures</button>
+          <button data-category="Sketch" class="cat-pill px-3.5 py-1 rounded-full text-[12px] font-semibold bg-[#eef0f6] text-[#141720] shrink-0">Sketch</button>
+        </div>
       </header>
 
-      <div class="list-title-wrap">
-        <h1 id="notesTitleTrigger" class="list-title">Notes</h1>
-      </div>
+      <!-- Main Content Area (Randomized Slideshow Default + Grid Toggle) -->
+      <main id="gallery-scroll" class="flex-1 overflow-y-auto no-scrollbar px-3 sm:px-5 pt-3 pb-24 flex flex-col">
+        <!-- Slideshow Hero View -->
+        <section id="slideshow-view" class="flex-1 flex flex-col justify-between gap-3 max-w-5xl w-full mx-auto">
+          <!-- Hero Stage -->
+          <div id="hero-stage" class="relative flex-1 min-h-[340px] sm:min-h-[430px] rounded-3xl bg-[#0e1118] border border-black/10 overflow-hidden shadow-xl flex items-center justify-center touch-none cursor-pointer">
+            <div id="hero-art-wrap" class="w-full h-full p-4 sm:p-8 flex items-center justify-center ken-burns-active slide-fade-in"></div>
 
-      <div class="search-wrap">
-        <div class="search-bar">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-          <input id="searchInput" type="search" placeholder="Search" autocomplete="off" />
-        </div>
-      </div>
+            <!-- Top Overlay Badges -->
+            <div class="absolute top-3.5 inset-x-3.5 flex items-center justify-between pointer-events-none">
+              <div class="flex items-center gap-2">
+                <span id="hero-slot-badge" class="px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md text-white text-[11px] font-bold tracking-wide border border-white/15">
+                  Slot 1/10 · Random Slide
+                </span>
+                <span id="hero-license-badge" class="px-2.5 py-1 rounded-full bg-indigo-500/85 text-white text-[11px] font-semibold">
+                  Your Upload
+                </span>
+              </div>
+              <div id="hero-counter" class="px-3 py-1 rounded-full bg-black/65 backdrop-blur-md text-white text-[12px] font-bold border border-white/15">
+                1 / 24
+              </div>
+            </div>
 
-      <div class="notes-scroll">
-        <div class="section-label">Notes</div>
-        <div id="notesListContainer" class="notes-group"></div>
-      </div>
+            <!-- Prev / Next Click Zones -->
+            <button id="hero-prev-btn" aria-label="Previous slide" class="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center backdrop-blur-md border border-white/15 active:scale-95 transition">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <button id="hero-next-btn" aria-label="Next slide" class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center backdrop-blur-md border border-white/15 active:scale-95 transition">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
 
-      <footer class="list-bottom-bar">
-        <div id="noteCountTrigger" class="note-count">0 Notes</div>
-        <button class="compose-icon-btn" type="button" aria-label="New Note" onclick="createNewNote()">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-          </svg>
+            <!-- Bottom Caption Bar -->
+            <div class="absolute bottom-0 inset-x-0 p-4 sm:p-5 bg-gradient-to-t from-black/85 via-black/45 to-transparent flex items-end justify-between gap-3">
+              <div class="min-w-0 text-white">
+                <div id="hero-title" class="text-lg sm:text-xl font-extrabold truncate">Inked Eyes Ring</div>
+                <div id="hero-artist" class="text-xs text-white/75 truncate">@community · Anime</div>
+              </div>
+              <button id="hero-like-btn" class="shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md text-white text-xs font-bold border border-white/20 active:scale-95 transition">
+                <span id="hero-heart">♡</span>
+                <span id="hero-likes">0</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Slideshow Transport Controls -->
+          <div class="bg-white rounded-2xl border border-[var(--border-soft)] px-3.5 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <button id="slideshow-prev-action" class="px-3.5 py-1.5 rounded-xl bg-[#eef0f6] text-[#141720] text-xs font-bold active:scale-95 transition">
+                Prev
+              </button>
+              <button id="slideshow-next-action" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold active:scale-95 transition">
+                Next
+              </button>
+              <button id="slideshow-shuffle-btn" class="px-3 py-1.5 rounded-xl bg-[#eef0f6] text-[#141720] text-xs font-bold active:scale-95 transition">
+                Shuffle
+              </button>
+              <button id="slideshow-lightbox-btn" class="px-3 py-1.5 rounded-xl bg-[#eef0f6] text-[#141720] text-xs font-bold active:scale-95 transition">
+                Fullscreen
+              </button>
+            </div>
+
+            <div class="text-xs font-semibold text-[#646b7d]">
+              Manual Only · Swipe / Tap / Arrows
+            </div>
+          </div>
+
+          <!-- Compact Thumbnail Strip -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between px-1 text-[12px] text-[#646b7d]">
+              <span id="feed-summary">24 community artworks (10 upload slots + 14 CC0)</span>
+              <span id="active-filter-label" class="font-medium text-indigo-600">Randomized Slideshow</span>
+            </div>
+            <div id="slideshow-thumbs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+          </div>
+        </section>
+
+        <!-- Optional Community Grid View -->
+        <section id="grid-view" class="hidden space-y-3">
+          <div class="flex items-center justify-between px-1 text-[12px] text-[#646b7d]">
+            <span id="grid-summary">24 community artworks</span>
+            <span class="font-medium text-indigo-600">Tap any card to swipe</span>
+          </div>
+          <div id="gallery-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4"></div>
+        </section>
+      </main>
+
+      <!-- Bottom Community Nav -->
+      <nav class="glass-nav fixed bottom-0 inset-x-0 z-20 border-t border-[var(--border-soft)] flex items-center justify-around pt-1.5" style="padding-bottom: max(10px, var(--safe-bottom));">
+        <button data-nav="feed" class="nav-btn flex flex-col items-center gap-0.5 px-4 py-1 text-indigo-600">
+          <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M4 5a2 2 0 012-2h5v8H4V5zm9-2h5a2 2 0 012 2v5h-7V3zM4 13h7v8H6a2 2 0 01-2-2v-6zm9-1h7v7a2 2 0 01-2 2h-5v-9z"/></svg>
+          <span class="text-[10px] font-semibold">Slideshow</span>
         </button>
-      </footer>
-    </section>
-
-    <!-- NOTE EDITOR VIEW -->
-    <section id="editorView" class="view view-editor">
-      <div class="editor-top-bar">
-        <button class="glass-circle" type="button" aria-label="Back" onclick="closeEditor()">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        <button id="explore-nav-btn" data-nav="explore" class="nav-btn flex flex-col items-center gap-0.5 px-4 py-1 text-[#646b7d]">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M16.2 7.8l-2 6-6 2 2-6 6-2z"/></svg>
+          <span class="text-[10px] font-semibold">Explore (Hold)</span>
         </button>
+        <button data-nav="following" class="nav-btn flex flex-col items-center gap-0.5 px-4 py-1 text-[#646b7d]">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 20.5s-7-4.5-9.2-9.3C1.4 8.1 3.5 5 6.8 5c2 0 3.7 1.1 5.2 2.8C13.5 6.1 15.2 5 17.2 5c3.3 0 5.4 3.1 4 6.2-2.2 4.8-9.2 9.3-9.2 9.3z"/></svg>
+          <span class="text-[10px] font-semibold">Liked</span>
+        </button>
+      </nav>
+    </div>
 
-        <div class="glass-pill">
-          <button class="glass-pill-btn" type="button" aria-label="Share" onclick="openShareSheet()">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
-              <polyline points="16 6 12 2 8 6"></polyline>
-              <line x1="12" y1="2" x2="12" y2="15"></line>
-            </svg>
-          </button>
-          <button class="glass-pill-btn" type="button" aria-label="More" onclick="openMoreSheet()">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-              <circle cx="5" cy="12" r="1.9"></circle>
-              <circle cx="12" cy="12" r="1.9"></circle>
-              <circle cx="19" cy="12" r="1.9"></circle>
-            </svg>
+    <!-- ==================== FULL-SCREEN SWIPEABLE LIGHTBOX VIEWER ==================== -->
+    <div id="photo-viewer" class="fixed inset-0 z-30 bg-[#0f1117] hidden flex-col text-white">
+      <div class="fixed top-0 inset-x-0 z-20 px-4 py-2.5 flex items-center justify-between bg-gradient-to-b from-black/75 to-transparent" style="padding-top: max(12px, var(--safe-top));">
+        <button id="viewer-back-btn" class="flex items-center gap-1 text-white/95 text-[15px] font-semibold px-3 py-1.5 rounded-full bg-white/15 backdrop-blur-md active:bg-white/25">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          <span>Gallery</span>
+        </button>
+        <div class="text-center">
+          <div id="viewer-title" class="text-[14px] font-bold">Artwork</div>
+          <div id="viewer-artist" class="text-[11px] text-white/70">@artist</div>
+        </div>
+        <div id="viewer-counter" class="px-2.5 py-1 rounded-full bg-white/15 text-[12px] font-semibold">1 / 18</div>
+      </div>
+
+      <div id="viewer-stage" class="flex-1 relative overflow-hidden touch-none">
+        <div id="viewer-track" class="viewer-track"></div>
+      </div>
+
+      <div class="fixed bottom-0 inset-x-0 z-20 px-4 pt-2 pb-3 bg-gradient-to-t from-black/85 to-transparent" style="padding-bottom: max(12px, var(--safe-bottom));">
+        <div id="filmstrip" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2.5"></div>
+        <div class="flex items-center justify-between px-2">
+          <div class="flex items-center gap-2">
+            <span id="viewer-category" class="px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-semibold">Anime</span>
+            <span id="viewer-tags" class="text-[11px] text-white/70 truncate max-w-[180px]">#sketch</span>
+          </div>
+          <button id="viewer-like-btn" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/15 text-sm font-semibold active:scale-95 transition">
+            <span id="viewer-heart">♡</span>
+            <span id="viewer-likes-count">0</span>
           </button>
         </div>
-      </div>
-
-      <div class="editor-scroll">
-        <div id="editorTimestamp" class="editor-timestamp"></div>
-        <div id="editorBody" class="editor-body" contenteditable="true" spellcheck="true"></div>
-      </div>
-
-      <div class="editor-bottom-bar">
-        <div class="glass-pill bottom-pill">
-          <button class="glass-pill-btn" type="button" aria-label="Checklist" onclick="insertChecklistItem()">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="6" cy="7" r="2.2"></circle>
-              <path d="M5.1 7l.7.7 1.3-1.4"></path>
-              <line x1="11" y1="7" x2="20" y2="7"></line>
-              <circle cx="6" cy="17" r="2.2"></circle>
-              <line x1="11" y1="17" x2="20" y2="17"></line>
-            </svg>
-          </button>
-          <button class="glass-pill-btn" type="button" aria-label="Attach" onclick="openAttachSheet()">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
-            </svg>
-          </button>
-          <button id="markupTriggerBtn" class="glass-pill-btn" type="button" aria-label="Markup">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="9"></circle>
-              <path d="M9.5 16.5L12 7l2.5 9.5"></path>
-              <line x1="10.2" y1="13.5" x2="13.8" y2="13.5"></line>
-            </svg>
-          </button>
-        </div>
-
-        <button class="glass-circle" type="button" aria-label="New Note" onclick="createNewNote()" style="width:48px;height:48px;">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-          </svg>
-        </button>
-      </div>
-    </section>
-
-    <!-- ACTION SHEET -->
-    <div id="actionBackdrop" class="backdrop" onclick="closeActionSheet()">
-      <div class="sheet" onclick="event.stopPropagation()">
-        <div id="sheetTitle" class="sheet-title"></div>
-        <div id="sheetButtons"></div>
       </div>
     </div>
 
-    <!-- FILE PICKER FOR ATTACHMENTS -->
-    <input id="filePicker" type="file" accept="image/*,.pdf,.txt" style="display:none;" onchange="handleFilePicked(event)" />
-
-    <!-- MARKUP DRAWING OVERLAY -->
-    <div id="markupOverlay" class="markup-overlay">
-      <div class="markup-header">
-        <button class="ps-close" type="button" onclick="clearMarkupCanvas()">Clear</button>
-        <span style="font-weight:600;">Markup</span>
-        <button class="ps-close" type="button" style="background:var(--accent);color:#000;" onclick="closeMarkup()">Done</button>
-      </div>
-      <canvas id="markupCanvas" class="markup-canvas"></canvas>
-      <div class="markup-tools">
-        <div class="color-dot active" style="background:#ffffff;" onclick="setMarkupColor('#ffffff', this)"></div>
-        <div class="color-dot" style="background:#ffd60a;" onclick="setMarkupColor('#ffd60a', this)"></div>
-        <div class="color-dot" style="background:#ff453a;" onclick="setMarkupColor('#ff453a', this)"></div>
-        <div class="color-dot" style="background:#30d158;" onclick="setMarkupColor('#30d158', this)"></div>
-        <div class="color-dot" style="background:#0a84ff;" onclick="setMarkupColor('#0a84ff', this)"></div>
-      </div>
-    </div>
-
-    <!-- COVERT PEEKSMITH SETTINGS MODAL -->
-    <div id="psBackdrop" class="backdrop" style="align-items:center;" onclick="closePsModal()">
-      <div class="ps-modal" onclick="event.stopPropagation()">
-        <div class="ps-header">
-          <h2>PeekSmith Bridge</h2>
-          <button class="ps-close" type="button" onclick="closePsModal()">Done</button>
+    <!-- ==================== SECRET MENU MODAL ==================== -->
+    <div id="secret-modal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="w-full max-w-2xl max-h-[92vh] bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+        <div class="px-5 py-4 border-b border-black/10 flex items-center justify-between bg-[#f8f9fc]">
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="ble-status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+              <h2 class="text-[18px] font-extrabold tracking-tight">PixFeed Secret Controls</h2>
+            </div>
+            <p id="force-status-text" class="text-[12px] text-slate-500 mt-0.5">Mode: Random Shuffle (press active force again to toggle off)</p>
+          </div>
+          <button id="close-secret-btn" class="px-3.5 py-1.5 rounded-full bg-slate-200 text-slate-900 text-[13px] font-bold active:opacity-75">
+            Done
+          </button>
         </div>
 
-        <div class="ps-section">
-          <div class="ps-row">
-            <span style="font-size:15px;font-weight:600;">Enable Sending</span>
-            <input id="psEnabled" class="ps-switch" type="checkbox" />
-          </div>
-          <label class="ps-label" for="psMode">Connection Mode</label>
-          <select id="psMode" class="ps-select" onchange="updatePsModeUI()">
-            <option value="urlscheme">URL Scheme (Direct)</option>
-            <option value="webhook">Webhook / BSMagic API (HTTP GET)</option>
-            <option value="ble">Web Bluetooth (BLE - Use Bluefy)</option>
-          </select>
-        </div>
+        <div class="flex-1 overflow-y-auto p-5 space-y-6">
+          <!-- Live Force Trigger -->
+          <section class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[12px] font-bold uppercase tracking-wider text-slate-500">Force Mode (3-Button Peeksmith)</span>
+              <button id="reshuffle-feed-btn" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[12px] font-semibold text-slate-800">
+                Reshuffle Order
+              </button>
+            </div>
+            <div class="grid grid-cols-4 gap-2">
+              <button data-force-slot="1" class="force-trigger-btn py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-100 text-[13px] font-bold">Force 1</button>
+              <button data-force-slot="2" class="force-trigger-btn py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-100 text-[13px] font-bold">Force 2</button>
+              <button data-force-slot="3" class="force-trigger-btn py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-100 text-[13px] font-bold">Force 3</button>
+              <button id="force-random-btn" class="py-2.5 px-2 rounded-xl bg-slate-900 text-white text-[13px] font-bold">Random</button>
+            </div>
+          </section>
 
-        <!-- URL Scheme Section -->
-        <div id="psSectionUrl" class="ps-section">
-          <label class="ps-label" for="psSchemePreset">App Scheme</label>
-          <select id="psSchemePreset" class="ps-select" onchange="onSchemePresetChange()">
-            <option value="peeksmith://?text=">peeksmith://?text=</option>
-            <option value="mystersmith://?text=">mystersmith://?text=</option>
-            <option value="custom">Custom URL Scheme</option>
-          </select>
-          <div id="psCustomSchemeWrap" style="display:none;margin-top:8px;">
-            <label class="ps-label" for="psCustomScheme">Custom Prefix</label>
-            <input id="psCustomScheme" class="ps-input" type="text" placeholder="peeksmith://?text=" />
-          </div>
-          <div style="margin-top:8px;">
-            <label class="ps-label" for="psReturnScheme">Optional Return URL Scheme (&amp;return=)</label>
-            <input id="psReturnScheme" class="ps-input" type="text" placeholder="Optional (e.g. shortcuts://)" />
-          </div>
-        </div>
+          <!-- Customize Force Slots -->
+          <section class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-[12px] font-bold uppercase tracking-wider text-slate-500">Customize Force Drawings</span>
+              <div class="flex gap-1 bg-slate-100 p-1 rounded-xl">
+                <button data-edit-slot="1" class="edit-slot-tab px-3 py-1 rounded-lg text-[12px] font-bold bg-white shadow-sm">Slot 1</button>
+                <button data-edit-slot="2" class="edit-slot-tab px-3 py-1 rounded-lg text-[12px] font-bold text-slate-500">Slot 2</button>
+                <button data-edit-slot="3" class="edit-slot-tab px-3 py-1 rounded-lg text-[12px] font-bold text-slate-500">Slot 3</button>
+              </div>
+            </div>
 
-        <!-- Webhook / BSMagic API Section -->
-        <div id="psSectionWebhook" class="ps-section" style="display:none;">
-          <label class="ps-label" for="psWebhookPreset">Preset</label>
-          <select id="psWebhookPreset" class="ps-select" onchange="onWebhookPresetChange()">
-            <option value="custom">Custom Webhook URL ({text} placeholder)</option>
-            <option value="ps-thump">BSMagic ps-thump.php (Token)</option>
-            <option value="textbuffer">BSMagic textbuffer.php save (Token)</option>
-          </select>
-          <div id="psTokenWrap" style="display:none;margin-top:8px;">
-            <label class="ps-label" for="psToken">BSMagic Token</label>
-            <input id="psToken" class="ps-input" type="text" placeholder="YOUR_TOKEN" />
-          </div>
-          <div style="margin-top:8px;">
-            <label class="ps-label" for="psWebhookUrl">Endpoint URL</label>
-            <input id="psWebhookUrl" class="ps-input" type="url" placeholder="https://example.com/hook?text={text}" />
-          </div>
-        </div>
+            <div class="rounded-2xl border border-slate-200 p-4 bg-[#f8f9fc] space-y-4">
+              <div class="flex items-center gap-4">
+                <div id="slot-preview-box" class="w-24 h-24 rounded-2xl bg-white border border-slate-200 art-surface p-1.5 shrink-0"></div>
+                <div class="flex-1 space-y-2">
+                  <div class="text-[14px] font-bold" id="slot-label-title">Force 1: Anime Starry Mage</div>
+                  <div class="flex flex-wrap gap-2">
+                    <label class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-[12px] font-semibold cursor-pointer active:opacity-80">
+                      Upload Image
+                      <input id="slot-upload-input" type="file" accept="image/*" class="hidden" />
+                    </label>
+                    <button id="toggle-draw-pad-btn" class="px-3 py-1.5 rounded-xl bg-slate-200 text-slate-900 text-[12px] font-semibold active:opacity-80">
+                      Sketchpad
+                    </button>
+                  </div>
+                </div>
+              </div>
 
-        <!-- Web Bluetooth Section -->
-        <div id="psSectionBle" class="ps-section" style="display:none;">
-          <p class="ps-status" id="psBleSupportMsg" style="margin-top:0;margin-bottom:8px;"></p>
-          <div id="psBleDeviceInfo" class="ps-status" style="margin-top:0;margin-bottom:8px;color:#d1d1d6;">Device: Disconnected</div>
-          <div style="display:flex;gap:8px;">
-            <button class="ps-btn secondary" type="button" style="margin-top:0;" onclick="connectBle()">Connect PeekSmith via BLE</button>
-            <button class="ps-btn secondary" type="button" style="margin-top:0;width:auto;padding:10px 14px;" onclick="disconnectBle()">Disconnect</button>
-          </div>
-          <div class="ps-row" style="margin-top:10px;margin-bottom:0;">
-            <span style="font-size:13px;color:#d1d1d6;">Auto-Reconnect on Drop</span>
-            <input id="psBleAutoReconnect" class="ps-switch" type="checkbox" checked />
-          </div>
-        </div>
+              <!-- Built-in Community Art Picker -->
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Pick from Community Artworks</div>
+                <div id="builtin-picker" class="grid grid-cols-6 gap-2 max-h-40 overflow-y-auto pr-1"></div>
+              </div>
 
-        <!-- Trigger Options -->
-        <div class="ps-section">
-          <label class="ps-label" for="psTrigger">Send Trigger</label>
-          <select id="psTrigger" class="ps-select">
-            <option value="debounce">Auto (after 1.2s pause)</option>
-            <option value="manual">On Line Break (Enter)</option>
-            <option value="done">On Back / Close Note</option>
-          </select>
-          <button class="ps-btn" type="button" onclick="testSend()">Test Send ("HELLO")</button>
-          <div id="psLastDiag" class="ps-status">Status: Ready</div>
+              <!-- Sketchpad -->
+              <div id="draw-pad-wrap" class="hidden space-y-2.5 pt-3 border-t border-slate-200">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <input id="pad-color" type="color" value="#141720" class="w-7 h-7 rounded cursor-pointer border-0 bg-transparent" />
+                    <input id="pad-size" type="range" min="2" max="16" value="5" class="w-24 accent-indigo-600" />
+                  </div>
+                  <div class="flex gap-1.5">
+                    <button id="undo-pad-btn" class="px-2.5 py-1 rounded-lg bg-slate-200 text-[12px] font-semibold">Undo</button>
+                    <button id="clear-pad-btn" class="px-2.5 py-1 rounded-lg bg-slate-200 text-[12px] font-semibold">Clear</button>
+                    <button id="save-pad-btn" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[12px] font-semibold">Save Slot</button>
+                  </div>
+                </div>
+                <canvas id="sketch-pad" width="440" height="240" class="w-full h-44 rounded-xl bg-white border border-slate-300 touch-none"></canvas>
+              </div>
+            </div>
+          </section>
+
+          <!-- Web Bluetooth LE (Peeksmith) -->
+          <section class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-[12px] font-bold uppercase tracking-wider text-slate-500">Peeksmith Web Bluetooth LE</span>
+              <div class="flex gap-2">
+                <button id="ble-connect-btn" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-[12px] font-semibold">Connect</button>
+                <button id="ble-disconnect-btn" class="px-3 py-1.5 rounded-xl bg-slate-200 text-slate-900 text-[12px] font-semibold hidden">Disconnect</button>
+              </div>
+            </div>
+            <div class="rounded-2xl border border-slate-200 p-4 bg-[#f8f9fc] space-y-3 text-[12px]">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <label class="block">
+                  <span class="text-slate-500 block mb-1">Service UUID</span>
+                  <input id="ble-service-uuid" type="text" class="w-full bg-white rounded-lg px-2.5 py-1.5 font-mono border border-slate-200" />
+                </label>
+                <label class="block">
+          <!-- Catalog / Photo Binder & License Notes -->
+          <section class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[12px] font-bold uppercase tracking-wider text-slate-500">Photo Binder · Your 10 Drawings</span>
+              <div class="flex items-center gap-2">
+                <label class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-[12px] font-bold cursor-pointer active:opacity-80">
+                  Load Your 10 Photos
+                  <input id="binder-multi-input" type="file" accept="image/*" multiple class="hidden" />
+                </label>
+                <button id="binder-clear-btn" class="px-2.5 py-1.5 rounded-xl bg-slate-200 text-slate-800 text-[12px] font-semibold">
+                  Reset Slots
+                </button>
+              </div>
+            </div>
+
+            <div id="binder-dropzone" class="rounded-2xl border-2 border-dashed border-slate-300 hover:border-indigo-500 bg-[#f8f9fc] p-3.5 text-center text-[12px] text-slate-600 transition">
+              Drag &amp; drop your 10 drawing files here (or click <strong>Load Your 10 Photos</strong>) to persist them locally in <code class="font-mono">localStorage</code> across the slideshow, grid, and force slots.
+            </div>
+
+            <div id="binder-slots-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+
+            <div class="rounded-2xl border border-slate-200 p-3.5 bg-[#f8f9fc] text-[11px] text-slate-500 space-y-1">
+              <div><strong>Catalog Total:</strong> 24 artworks (10 labeled upload slots + 14 CC0 / Public Domain community drawings).</div>
+              <div><strong>CC0 / Public Domain Sources:</strong> Openclipart CC0 illustrations, FreeSVG CC0 packs, and Wikimedia Commons Public Domain anime/vector references.</div>
+            </div>
+          </section>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Hidden iframe for silent URL scheme firing -->
-  <iframe id="hiddenSchemeFrame" style="display:none;width:0;height:0;border:0;"></iframe>
-
   <script>
-    const STORAGE_KEY = 'ios_notes_mentalism_v5';
-    const PS_KEY = 'ios_notes_peeksmith_cfg_v5';
+    (function () {
+      'use strict';
 
-    // All common BLE UART / serial / generic service UUIDs
-    const BLE_OPTIONAL_SERVICES = [
-      '0000ffe0-0000-1000-8000-00805f9b34fb',
-      '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
-      '0000fff0-0000-1000-8000-00805f9b34fb',
-      '0000fee0-0000-1000-8000-00805f9b34fb',
-      '00001800-0000-1000-8000-00805f9b34fb',
-      '0000180a-0000-1000-8000-00805f9b34fb'
-    ];
+      function makeArtSvg(bgA, bgB, accent, bodyFn) {
+        const gid = 'g' + Math.random().toString(36).slice(2, 8);
+        return `<svg viewBox="0 0 320 320" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="${bgA}"/>
+              <stop offset="100%" stop-color="${bgB}"/>
+            </linearGradient>
+          </defs>
+          <rect width="320" height="320" rx="24" fill="url(#${gid})"/>
+          <circle cx="262" cy="58" r="26" fill="#ffffff" opacity="0.18"/>
+          <circle cx="52" cy="272" r="38" fill="${accent}" opacity="0.16"/>
+          ${bodyFn(accent)}
+        </svg>`;
+      }
 
-    let notes = [];
-    let currentNoteId = null;
-    let sendTimer = null;
-    let bleDevice = null;
-    let bleServer = null;
-    let bleCharacteristics = [];
-    let bleManualDisconnect = false;
-    let bleReconnectTimer = null;
+      // Distinct high-contrast procedural placeholders for each of the 10 user drawing slots
+      function makeUploadSlotPlaceholder(slotNum, title, styleType) {
+        if (styleType === 'eyes-ring') {
+          return `<svg viewBox="0 0 320 320" xmlns="http://www.w3.org/2000/svg">
+            <rect width="320" height="320" rx="24" fill="#06080d"/>
+            <g stroke="#e2e8f0" stroke-width="1.3" opacity="0.45">
+              <path d="M58 190 L110 140 M74 218 L134 162 M195 92 L248 56 M215 128 L272 95"/>
+            </g>
+            <circle cx="122" cy="148" r="68" fill="none" stroke="#7dd3fc" stroke-width="2.5" opacity="0.85"/>
+            <circle cx="212" cy="122" r="76" fill="none" stroke="#f9a8d4" stroke-width="2.5" opacity="0.8"/>
+            <path d="M72 138 Q122 106 168 142 Q122 174 72 138 Z" fill="#f8fafc" stroke="#0f172a" stroke-width="3"/>
+            <path d="M152 136 Q204 102 252 138 Q204 172 152 136 Z" fill="#f8fafc" stroke="#0f172a" stroke-width="3"/>
+            <circle cx="120" cy="140" r="14" fill="#0284c7"/><circle cx="120" cy="140" r="5" fill="#e0f2fe"/>
+            <circle cx="202" cy="138" r="14" fill="#0284c7"/><circle cx="202" cy="138" r="5" fill="#e0f2fe"/>
+            <path d="M62 278 Q160 176 266 278" fill="#0f172a" stroke="#f8fafc" stroke-width="3"/>
+            <text x="20" y="302" font-family="Inter, sans-serif" font-size="12" font-weight="800" fill="#7dd3fc">SLOT ${slotNum} · ${title.toUpperCase()}</text>
+          </svg>`;
+        }
+        if (styleType === 'tea-girl') {
+          return `<svg viewBox="0 0 320 320" xmlns="http://www.w3.org/2000/svg">
+            <rect width="320" height="320" rx="24" fill="#fed7aa"/>
+            <ellipse cx="44" cy="78" rx="48" ry="20" transform="rotate(-24 44 78)" fill="#4d7c0f" stroke="#365314" stroke-width="3"/>
+            <path d="M96 276 Q96 112 184 106 Q268 112 268 276 Z" fill="#7c2d12" stroke="#451a03" stroke-width="4"/>
+            <path d="M114 148 Q186 58 252 152 Q264 218 238 254 L126 254 Z" fill="#5c3a21" stroke="#29160a" stroke-width="4"/>
+            <circle cx="186" cy="156" r="46" fill="#fde68a" stroke="#29160a" stroke-width="3.5"/>
+            <path d="M154 152 Q166 142 178 152" fill="none" stroke="#29160a" stroke-width="4" stroke-linecap="round"/>
+            <path d="M194 152 Q206 142 218 152" fill="none" stroke="#29160a" stroke-width="4" stroke-linecap="round"/>
+            <path d="M174 176 Q186 186 198 176" fill="none" stroke="#29160a" stroke-width="3.5" stroke-linecap="round"/>
+            <rect x="148" y="196" width="76" height="54" rx="14" fill="#fffbeb" stroke="#29160a" stroke-width="3.5"/>
+            <circle cx="186" cy="222" r="10" fill="#fb7185"/>
+            <text x="18" y="302" font-family="Inter, sans-serif" font-size="12" font-weight="800" fill="#451a03">SLOT ${slotNum} · ${title.toUpperCase()}</text>
+          </svg>`;
+        }
+        if (styleType === 'crimson-gaze') {
+          return `<svg viewBox="0 0 320 320" xmlns="http://www.w3.org/2000/svg">
+            <rect width="320" height="320" rx="24" fill="#ffffff"/>
+            <path d="M74 148 L108 66 L142 126 L168 58 L194 128 L234 72 L248 154" fill="none" stroke="#0f172a" stroke-width="4.5" stroke-linejoin="round"/>
+            <path d="M154 128 L154 166 M174 128 L174 166 M142 152 L186 152" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>
+            <ellipse cx="132" cy="176" rx="20" ry="9" fill="#dc2626" stroke="#0f172a" stroke-width="3"/>
+            <ellipse cx="196" cy="174" rx="20" ry="9" fill="#dc2626" stroke="#0f172a" stroke-width="3"/>
+            <path d="M138 220 Q166 238 196 214" fill="none" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>
+            <path d="M62 292 Q124 218 288 202" fill="none" stroke="#0f172a" stroke-width="5"/>
+            <text x="18" y="304" font-family="Inter, sans-serif" font-size="12" font-weight="800" fill="#991b1b">SLOT ${slotNum} · ${title.toUpperCase()}</text>
+          </svg>`;
+        }
+        if (styleType === 'claw-ink') {
+          return `<svg viewBox="0 0 320 320" xmlns="http://www.w3.org/2000/svg">
+            <rect width="320" height="320" rx="24" fill="#f4f4f5"/>
+            <g stroke="#18181b" stroke-width="4" fill="#ffffff" stroke-linejoin="round">
+              <path d="M44 196 L92 104 L112 114 L76 196 Z"/>
+              <path d="M74 214 L132 82 L154 94 L106 216 Z"/>
+              <path d="M108 228 L176 104 L196 118 L138 234 Z"/>
+              <path d="M140 242 L214 148 L228 164 L168 248 Z"/>
+            </g>
+            <path d="M174 114 Q238 102 268 156 Q236 228 196 286 L112 286 Z" fill="#18181b" opacity="0.9"/>
+            <path d="M196 128 L254 152 L224 194 L188 176 Z" fill="#ffffff" stroke="#18181b" stroke-width="3.5"/>
+            <text x="18" y="304" font-family="Inter, sans-serif" font-size="12" font-weight="800" fill="#18181b">SLOT ${slotNum} · ${title.toUpperCase()}</text>
+          </svg>`;
+        }
+        if (styleType === 'ego-e80') {
+          return `<svg viewBox="0 0 320 320" xmlns="http://www.w3.org/2000/svg">
+            <defs><linearGradient id="egoBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f5d0fe"/><stop offset="55%" stop-color="#e0f2fe"/><stop offset="100%" stop-color="#fce7f3"/></linearGradient></defs>
+            <rect width="320" height="320" rx="24" fill="url(#egoBg)"/>
+            <path d="M24 94 Q78 44 142 36" fill="none" stroke="#0f172a" stroke-width="5" stroke-linecap="round"/>
+            <path d="M126 116 L156 64 L182 108 L216 74 L228 134" fill="#7dd3fc" stroke="#0f172a" stroke-width="3.5"/>
+            <path d="M104 248 L142 152 L222 158 L258 248 Z" fill="#db2777" stroke="#0f172a" stroke-width="4"/>
+            <polygon points="148,164 212,164 198,256 158,256" fill="#facc15" stroke="#0f172a" stroke-width="3"/>
+            <text x="18" y="286" font-family="Inter, sans-serif" font-size="15" font-weight="900" fill="#0f172a">EGO NOKAMI · E80</text>
+            <text x="18" y="304" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#831843">SLOT ${slotNum} · UPLOAD SLOT</text>
+          </svg>`;
+        }
+        if (styleType === 'kastro-chair') {
+          return `<svg viewBox="0 0 320 320" xmlns="http://www.w3.org/2000/svg">
+            <rect width="320" height="320" rx="24" fill="#ffffff"/>
+            <ellipse cx="168" cy="186" rx="76" ry="56" fill="#1e293b" stroke="#0f172a" stroke-width="4"/>
+            <circle cx="168" cy="96" r="28" fill="#ffffff" stroke="#0f172a" stroke-width="4"/>
+            <path d="M126 144 L214 144 L238 248 L104 248 Z" fill="#0f172a"/>
+            <path d="M156 144 L178 144 L172 204 L158 204 Z" fill="#ffffff"/>
+            <path d="M128 158 L64 134" stroke="#0f172a" stroke-width="10" stroke-linecap="round"/>
+            <text x="160" y="298" text-anchor="middle" font-family="Inter, sans-serif" font-size="22" font-weight="900" letter-spacing="4" fill="#0f172a">KASTRO</text>
+          </svg>`;
+        }
+        if (styleType === 'leaf-laugh') {
+          return `<svg viewBox="0 0 320 320" xmlns="http://www.w3.org/2000/svg">
+            <rect width="320" height="320" rx="24" fill="#fff5f5"/>
+            <g fill="#dc2626" opacity="0.82">
+              <ellipse cx="64" cy="68" rx="14" ry="7" transform="rotate(28 64 68)"/>
+              <ellipse cx="256" cy="84" rx="16" ry="8" transform="rotate(-35 256 84)"/>
+              <ellipse cx="238" cy="212" rx="15" ry="7" transform="rotate(18 238 212)"/>
+              <ellipse cx="96" cy="236" rx="13" ry="6" transform="rotate(-22 96 236)"/>
+            </g>
+            <path d="M118 96 L154 54 L176 92 L212 68 L206 126" fill="none" stroke="#0f172a" stroke-width="4.5"/>
+            <path d="M154 106 Q204 106 202 152 Q168 176 142 146 Z" fill="#ffffff" stroke="#0f172a" stroke-width="4"/>
+            <path d="M84 276 L132 148 L224 156 L264 276 Z" fill="#0f172a"/>
+            <text x="18" y="304" font-family="Inter, sans-serif" font-size="12" font-weight="800" fill="#991b1b">SLOT ${slotNum} · ${title.toUpperCase()}</text>
+          </svg>`;
+        }
+        if (styleType === 'noir-hat') {
+          return `<svg viewBox="0 0 320 320" xmlns="http://www.w3.org/2000/svg">
+            <defs><linearGradient id="noirRed" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#dc2626"/><stop offset="62%" stop-color="#7f1d1d"/><stop offset="100%" stop-color="#09090b"/></linearGradient></defs>
+            <rect width="320" height="320" rx="24" fill="url(#noirRed)"/>
+            <ellipse cx="160" cy="118" rx="92" ry="20" fill="#09090b"/>
+            <path d="M104 118 L118 58 Q160 44 202 58 L216 118 Z" fill="#18181b"/>
+            <path d="M118 134 L206 134 L196 196 L128 196 Z" fill="#f8fafc"/>
+            <path d="M62 320 L92 198 L228 198 L266 320 Z" fill="#09090b"/>
+            <path d="M196 86 L236 118 L212 162 L182 132 Z" fill="#f8fafc" stroke="#09090b" stroke-width="3"/>
+            <text x="18" y="302" font-family="Inter, sans-serif" font-size="12" font-weight="800" fill="#fca5a5">SLOT ${slotNum} · ${title.toUpperCase()}</text>
+          </svg>`;
+        }
+        if (styleType === 'neon-sunset') {
+          return `<svg viewBox="0 0 320 320" xmlns="http://www.w3.org/2000/svg">
+            <defs><linearGradient id="synthBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ea580c"/><stop offset="55%" stop-color="#db2777"/><stop offset="100%" stop-color="#311042"/></linearGradient></defs>
+            <rect width="320" height="320" rx="24" fill="url(#synthBg)"/>
+            <circle cx="160" cy="148" r="78" fill="#f43f5e"/>
+            <g fill="#311042" opacity="0.72">
+              <rect x="78" y="156" width="164" height="5"/><rect x="74" y="170" width="172" height="7"/>
+              <rect x="74" y="186" width="172" height="9"/><rect x="82" y="204" width="156" height="11"/>
+            </g>
+            <path d="M40 276 L58 176 L76 276 M104 276 L118 198 L132 276 M152 276 L162 142 L176 276 M202 276 L216 184 L232 276 M256 276 L270 206 L286 276" fill="#2e1065"/>
+            <text x="160" y="64" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="34" font-weight="700" fill="#67e8f9">Neon</text>
+          </svg>`;
+        }
+        return `<svg viewBox="0 0 320 320" xmlns="http://www.w3.org/2000/svg">
+          <rect width="320" height="320" rx="24" fill="#292524"/>
+          <rect x="46" y="34" width="228" height="256" rx="10" fill="#e7e5e4"/>
+          <rect x="122" y="20" width="76" height="26" rx="6" fill="#78716c"/>
+          <rect x="72" y="76" width="176" height="186" fill="none" stroke="#44403c" stroke-width="2.5"/>
+          <path d="M104 114 Q166 78 222 126 L206 168 L112 162 Z" fill="#a8a29e" stroke="#292524" stroke-width="2.5"/>
+          <path d="M108 258 L128 182 L198 182 L218 258 Z" fill="#d6d3d1" stroke="#292524" stroke-width="2.5"/>
+          <text x="160" y="306" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="800" fill="#e7e5e4">SLOT ${slotNum} · ${title.toUpperCase()}</text>
+        </svg>`;
+      }
 
-    let psConfig = {
-      enabled: true,
-      mode: 'urlscheme',
-      schemePreset: 'peeksmith://?text=',
-      customScheme: 'peeksmith://?text=',
-      returnScheme: '',
-      webhookPreset: 'custom',
-      token: '',
-      webhookUrl: '',
-      trigger: 'debounce',
-      bleAutoReconnect: true,
-      bleLastDeviceName: ''
-    };
+      const UPLOAD_SLOT_DEFS = [
+        { slot: 1, id: 'upload-slot-1', title: 'Inked Eyes Ring', styleType: 'eyes-ring', category: 'Anime', tags: ['#upload', '#ink', '#eyes'], likes: 2840 },
+        { slot: 2, id: 'upload-slot-2', title: 'Cozy Tea Girl', styleType: 'tea-girl', category: 'Anime', tags: ['#upload', '#tea', '#cozy'], likes: 2410 },
+        { slot: 3, id: 'upload-slot-3', title: 'Crimson Gaze Sketch', styleType: 'crimson-gaze', category: 'Anime', tags: ['#upload', '#sketch', '#crimson'], likes: 2190 },
+        { slot: 4, id: 'upload-slot-4', title: 'Clawed Ink Study', styleType: 'claw-ink', category: 'Sketch', tags: ['#upload', '#claws', '#manga'], likes: 1980 },
+        { slot: 5, id: 'upload-slot-5', title: 'Ego Nokami E80', styleType: 'ego-e80', category: 'Anime', tags: ['#upload', '#e80', '#oc'], likes: 2060 },
+        { slot: 6, id: 'upload-slot-6', title: 'Kastro Chair Ink', styleType: 'kastro-chair', category: 'Sketch', tags: ['#upload', '#kastro', '#ink'], likes: 1750 },
+        { slot: 7, id: 'upload-slot-7', title: 'Crimson Leaf Laugh', styleType: 'leaf-laugh', category: 'Anime', tags: ['#upload', '#leaves', '#ink'], likes: 2530 },
+        { slot: 8, id: 'upload-slot-8', title: 'Noir Hat Silhouette', styleType: 'noir-hat', category: 'Cartoon', tags: ['#upload', '#noir', '#hat'], likes: 2280 },
+        { slot: 9, id: 'upload-slot-9', title: 'Neon Sunset Skyline', styleType: 'neon-sunset', category: 'Sci-Fi', tags: ['#upload', '#synthwave', '#neon'], likes: 2610 },
+        { slot: 10, id: 'upload-slot-10', title: 'Clipboard Detective Sketch', styleType: 'clipboard-sketch', category: 'Sketch', tags: ['#upload', '#clipboard', '#pencil'], likes: 1890 }
+      ];
 
-    function createSeedNotes() {
-      const now = Date.now();
-      const mins = function (m) { return new Date(now - m * 60 * 1000).toISOString(); };
-      return [
+      const CC0_ARTWORKS = [
         {
-          id: 'seed_word_assoc',
-          content: '<div><b>Word Association Cue Sheet</b></div><div>Opener: Ask spectator for a vivid memory word &amp; lock eye contact.</div><div>Beat 1: Hand them the billet, fold once, place face down.</div><div>Beat 2: Pause 2 seconds before naming the first letter.</div><div>Out: Reframe as intuition test if they switch words.</div>',
-          createdAt: mins(12),
-          updatedAt: mins(12)
+          id: 'starry-mage',
+          title: 'Anime Starry Mage',
+          artist: '@cc0_commons · Wikimedia PD',
+          category: 'Anime',
+          tags: ['#cc0', '#mage', '#anime'],
+          likes: 1420,
+          license: 'CC0 / Public Domain',
+          svg: makeArtSvg('#1e1b4b', '#4c1d95', '#f472b6', (a) => `
+            <path d="M160 44 L252 128 L68 128 Z" fill="#312e81" stroke="#f5d0fe" stroke-width="4"/>
+            <ellipse cx="160" cy="128" rx="108" ry="18" fill="#a855f7" stroke="#fdf4ff" stroke-width="3"/>
+            <circle cx="160" cy="178" r="52" fill="#fde68a" stroke="#1e1b4b" stroke-width="4"/>
+            <path d="M108 164 Q160 112 212 164 L224 226 L192 204 L160 228 L128 204 L96 226 Z" fill="${a}" stroke="#1e1b4b" stroke-width="3"/>
+            <circle cx="140" cy="182" r="7" fill="#1e1b4b"/><circle cx="180" cy="182" r="7" fill="#1e1b4b"/>
+            <path d="M98 282 Q160 232 222 282 Z" fill="#6366f1" stroke="#fdf4ff" stroke-width="3"/>
+          `)
         },
         {
-          id: 'seed_closer_setlist',
-          content: '<div><b>36-Song Closer Setlist</b></div><div>1. Photograph — Ed Sheeran</div><div>2. Lose Yourself — Eminem</div><div>3. Midnight Brass</div><div>4. Velvet Static</div><div>5. Neon Cathedral</div><div>6. Encore — Last Train Home</div>',
-          createdAt: mins(88),
-          updatedAt: mins(88)
+          id: 'cyber-cat',
+          title: 'Cartoon Cyber Cat',
+          artist: '@openclipart_cc0',
+          category: 'Cartoon',
+          tags: ['#cc0', '#cybercat', '#cartoon'],
+          likes: 1890,
+          license: 'Openclipart CC0',
+          svg: makeArtSvg('#0f172a', '#0ea5e9', '#22d3ee', (a) => `
+            <path d="M88 134 L106 58 L148 112 Z" fill="${a}" stroke="#0f172a" stroke-width="5"/>
+            <path d="M232 134 L214 58 L172 112 Z" fill="${a}" stroke="#0f172a" stroke-width="5"/>
+            <ellipse cx="160" cy="172" rx="84" ry="70" fill="#f8fafc" stroke="#0f172a" stroke-width="5"/>
+            <rect x="104" y="148" width="112" height="36" rx="14" fill="#0f172a" stroke="${a}" stroke-width="3"/>
+            <circle cx="134" cy="166" r="10" fill="#38bdf8"/><circle cx="186" cy="166" r="10" fill="#f43f5e"/>
+          `)
         },
         {
-          id: 'seed_moderator_checklist',
-          content: '<div><b>Moderator Show Checklist</b></div><div class="checklist-row" contenteditable="false"><div class="checklist-circle"></div><div class="checklist-text" contenteditable="true">Soundcheck wireless lavalier &amp; clicker</div></div><div class="checklist-row" contenteditable="false"><div class="checklist-circle"></div><div class="checklist-text" contenteditable="true">Confirm VIP table reveal order with stage manager</div></div><div class="checklist-row checked" contenteditable="false"><div class="checklist-circle">&#10003;</div><div class="checklist-text" contenteditable="true">House lights 30% cue verified</div></div>',
-          createdAt: mins(240),
-          updatedAt: mins(240)
+          id: 'chibi-dragon',
+          title: 'Chibi Ember Dragon',
+          artist: '@freesvg_cc0',
+          category: 'Chibi',
+          tags: ['#cc0', '#chibi', '#dragon'],
+          likes: 2310,
+          license: 'FreeSVG CC0',
+          svg: makeArtSvg('#fef3c7', '#fed7aa', '#fb923c', (a) => `
+            <circle cx="160" cy="168" r="68" fill="${a}" stroke="#431407" stroke-width="5"/>
+            <ellipse cx="160" cy="192" rx="42" ry="30" fill="#fef08a"/>
+            <circle cx="134" cy="158" r="10" fill="#431407"/><circle cx="186" cy="158" r="10" fill="#431407"/>
+            <path d="M160 98 L152 72 L166 84 L176 68 L174 98 Z" fill="#ef4444"/>
+          `)
         },
         {
-          id: 'seed_groceries',
-          content: '<div><b>Groceries</b></div><div>Sparkling water, espresso beans, sourdough, limes</div><div>Pick up dry cleaning before 18:00</div>',
-          createdAt: mins(1380),
-          updatedAt: mins(1380)
+          id: 'mecha-vanguard',
+          title: 'Mecha Vanguard RX',
+          artist: '@wikimedia_vector_pd',
+          category: 'Sci-Fi',
+          tags: ['#pd', '#mecha', '#scifi'],
+          likes: 1120,
+          license: 'Public Domain',
+          svg: makeArtSvg('#e2e8f0', '#94a3b8', '#ef4444', (a) => `
+            <polygon points="160,46 226,108 214,218 106,218 94,108" fill="#f8fafc" stroke="#1e293b" stroke-width="5"/>
+            <path d="M160 46 L146 116 L160 132 L174 116 Z" fill="${a}" stroke="#1e293b" stroke-width="3"/>
+            <rect x="130" y="182" width="60" height="24" rx="6" fill="#334155"/>
+          `)
+        },
+        {
+          id: 'sakura-runner',
+          title: 'Sakura Street Runner',
+          artist: '@cc0_folio',
+          category: 'Anime',
+          tags: ['#cc0', '#sakura', '#anime'],
+          likes: 1640,
+          license: 'CC0',
+          svg: makeArtSvg('#ffe4e6', '#fbcfe8', '#ec4899', (a) => `
+            <circle cx="160" cy="158" r="64" fill="#ffedd5" stroke="#831843" stroke-width="4"/>
+            <path d="M94 156 Q160 72 226 156 Q236 218 210 248 L110 248 Q84 218 94 156 Z" fill="${a}" stroke="#831843" stroke-width="4"/>
+            <circle cx="141" cy="168" r="6" fill="#831843"/><circle cx="179" cy="168" r="6" fill="#831843"/>
+          `)
+        },
+        {
+          id: 'toast-bot',
+          title: 'Cartoon Toast Bot',
+          artist: '@openclipart_cc0',
+          category: 'Cartoon',
+          tags: ['#cc0', '#robot', '#cartoon'],
+          likes: 980,
+          license: 'Openclipart CC0',
+          svg: makeArtSvg('#fef9c3', '#fde68a', '#d97706', (a) => `
+            <rect x="78" y="88" width="164" height="156" rx="34" fill="#fef3c7" stroke="${a}" stroke-width="7"/>
+            <circle cx="134" cy="158" r="12" fill="#1e293b"/><circle cx="186" cy="158" r="12" fill="#1e293b"/>
+            <path d="M144 188 Q160 202 176 188" stroke="#1e293b" stroke-width="5" fill="none" stroke-linecap="round"/>
+          `)
+        },
+        {
+          id: 'kitsune-fox',
+          title: 'Spirit Kitsune',
+          artist: '@freesvg_cc0',
+          category: 'Creatures',
+          tags: ['#cc0', '#kitsune', '#fox'],
+          likes: 2050,
+          license: 'FreeSVG CC0',
+          svg: makeArtSvg('#fff7ed', '#ffedd5', '#ea580c', (a) => `
+            <polygon points="86,154 102,54 152,126" fill="${a}" stroke="#431407" stroke-width="4"/>
+            <polygon points="234,154 218,54 168,126" fill="${a}" stroke="#431407" stroke-width="4"/>
+            <polygon points="74,160 160,248 246,160 206,120 160,144 114,120" fill="${a}" stroke="#431407" stroke-width="5"/>
+          `)
+        },
+        {
+          id: 'chibi-witch',
+          title: 'Chibi Matcha Witch',
+          artist: '@cc0_commons',
+          category: 'Chibi',
+          tags: ['#cc0', '#chibi', '#witch'],
+          likes: 1510,
+          license: 'CC0',
+          svg: makeArtSvg('#dcfce7', '#bbf7d0', '#16a34a', (a) => `
+            <path d="M160 40 L238 118 L82 118 Z" fill="${a}" stroke="#14532d" stroke-width="4"/>
+            <circle cx="160" cy="176" r="56" fill="#fef3c7" stroke="#14532d" stroke-width="4"/>
+            <circle cx="138" cy="178" r="8" fill="#14532d"/><circle cx="182" cy="178" r="8" fill="#14532d"/>
+          `)
+        },
+        {
+          id: 'orbital-pod',
+          title: 'Orbital Scout Pod',
+          artist: '@wikimedia_pd',
+          category: 'Sci-Fi',
+          tags: ['#pd', '#scifi', '#pod'],
+          likes: 870,
+          license: 'Public Domain',
+          svg: makeArtSvg('#0f172a', '#312e81', '#38bdf8', (a) => `
+            <ellipse cx="160" cy="172" rx="104" ry="44" fill="#cbd5e1" stroke="#0f172a" stroke-width="5"/>
+            <path d="M96 154 Q160 72 224 154 Z" fill="${a}" opacity="0.88" stroke="#e0f2fe" stroke-width="3"/>
+          `)
+        },
+        {
+          id: 'owl-librarian',
+          title: 'Nocturne Owl',
+          artist: '@openclipart_cc0',
+          category: 'Creatures',
+          tags: ['#cc0', '#owl', '#ink'],
+          likes: 1290,
+          license: 'Openclipart CC0',
+          svg: makeArtSvg('#e0e7ff', '#c7d2fe', '#4338ca', (a) => `
+            <ellipse cx="160" cy="174" rx="74" ry="92" fill="${a}" stroke="#1e1b4b" stroke-width="5"/>
+            <circle cx="130" cy="136" r="24" fill="#fff" stroke="#1e1b4b" stroke-width="4"/>
+            <circle cx="190" cy="136" r="24" fill="#fff" stroke="#1e1b4b" stroke-width="4"/>
+          `)
+        },
+        {
+          id: 'retro-tv-kid',
+          title: 'CRT Skater Kid',
+          artist: '@freesvg_cc0',
+          category: 'Cartoon',
+          tags: ['#cc0', '#retro', '#cartoon'],
+          likes: 1340,
+          license: 'FreeSVG CC0',
+          svg: makeArtSvg('#fae8ff', '#e9d5ff', '#a855f7', (a) => `
+            <rect x="86" y="76" width="148" height="122" rx="22" fill="#1e1b4b" stroke="${a}" stroke-width="6"/>
+            <rect x="104" y="94" width="112" height="86" rx="12" fill="#22d3ee"/>
+          `)
+        },
+        {
+          id: 'jelly-whale',
+          title: 'Sky Jelly Whale',
+          artist: '@cc0_commons',
+          category: 'Creatures',
+          tags: ['#cc0', '#whale', '#fantasy'],
+          likes: 1930,
+          license: 'CC0',
+          svg: makeArtSvg('#cffafe', '#bae6fd', '#0284c7', (a) => `
+            <path d="M52 162 Q104 82 214 106 Q274 122 276 172 Q232 222 146 218 Q84 214 52 162 Z" fill="${a}" stroke="#0c4a6e" stroke-width="4"/>
+          `)
+        },
+        {
+          id: 'boba-samurai',
+          title: 'Boba Samurai',
+          artist: '@openclipart_cc0',
+          category: 'Cartoon',
+          tags: ['#cc0', '#boba', '#samurai'],
+          likes: 1680,
+          license: 'Openclipart CC0',
+          svg: makeArtSvg('#fef3c7', '#e7e5e4', '#57534e', (a) => `
+            <path d="M64 134 Q160 66 256 134 Z" fill="${a}" stroke="#1c1917" stroke-width="5"/>
+            <rect x="108" y="134" width="104" height="128" rx="22" fill="#f5f5f4" stroke="#1c1917" stroke-width="4"/>
+          `)
+        },
+        {
+          id: 'golem-moss',
+          title: 'Moss Golem',
+          artist: '@freesvg_cc0',
+          category: 'Sketch',
+          tags: ['#cc0', '#golem', '#sketch'],
+          likes: 1090,
+          license: 'FreeSVG CC0',
+          svg: makeArtSvg('#ecfdf5', '#d1fae5', '#059669', (a) => `
+            <polygon points="94,96 226,96 248,238 72,238" fill="#64748b" stroke="#064e3b" stroke-width="5"/>
+            <path d="M88 102 Q160 64 232 102 Q204 134 160 116 Q116 134 88 102 Z" fill="${a}"/>
+          `)
         }
       ];
-    }
 
-    function loadState() {
-      let hasStoredNotes = false;
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw !== null) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            hasStoredNotes = true;
-            notes = parsed;
-          }
-        }
-      } catch (e) {
-        notes = [];
-      }
-      if (!hasStoredNotes) {
-        notes = createSeedNotes();
-        saveNotes();
-      }
-      try {
-        const savedPs = JSON.parse(localStorage.getItem(PS_KEY) || '{}');
-        if (savedPs && typeof savedPs === 'object') {
-          psConfig = Object.assign({}, psConfig, savedPs);
-        }
-      } catch (e) {}
-    }
+      const STORAGE_KEY = 'pixfeed_force_v4';
 
-    function saveNotes() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
-      } catch (e) {}
-    }
-
-    function savePsConfig() {
-      psConfig.enabled = document.getElementById('psEnabled').checked;
-      psConfig.mode = document.getElementById('psMode').value;
-      psConfig.schemePreset = document.getElementById('psSchemePreset').value;
-      psConfig.customScheme = document.getElementById('psCustomScheme').value.trim();
-      psConfig.returnScheme = document.getElementById('psReturnScheme').value.trim();
-      psConfig.webhookPreset = document.getElementById('psWebhookPreset').value;
-      psConfig.token = document.getElementById('psToken').value.trim();
-      psConfig.webhookUrl = document.getElementById('psWebhookUrl').value.trim();
-      psConfig.trigger = document.getElementById('psTrigger').value;
-      psConfig.bleAutoReconnect = document.getElementById('psBleAutoReconnect').checked;
-      try {
-        localStorage.setItem(PS_KEY, JSON.stringify(psConfig));
-      } catch (e) {}
-    }
-
-    function formatNotesTimestamp(dateObj) {
-      const d = dateObj || new Date();
-      const months = [
-        'January', 'February', 'March', 'April', 'May', 'June',
-        'July', 'August', 'September', 'October', 'November', 'December'
-      ];
-      const day = d.getDate();
-      const month = months[d.getMonth()];
-      const year = d.getFullYear();
-      const hh = String(d.getHours()).padStart(2, '0');
-      const mm = String(d.getMinutes()).padStart(2, '0');
-      return day + '. ' + month + ' ' + year + ' at ' + hh + ':' + mm;
-    }
-
-    function formatListDate(iso) {
-      const d = new Date(iso);
-      const hh = String(d.getHours()).padStart(2, '0');
-      const mm = String(d.getMinutes()).padStart(2, '0');
-      return hh + ':' + mm;
-    }
-
-    function extractTitleAndPreview(html) {
-      const tmp = document.createElement('div');
-      tmp.innerHTML = html || '';
-      const lines = (tmp.innerText || '')
-        .split('\n')
-        .map(function (s) { return s.trim(); })
-        .filter(Boolean);
-      return {
-        title: lines[0] || 'New Note',
-        preview: lines[1] || 'No additional text'
+      const defaultState = {
+        forceSlots: {
+          1: { type: 'builtin', id: 'upload-slot-1', label: 'Inked Eyes Ring', dataUrl: null },
+          2: { type: 'builtin', id: 'upload-slot-2', label: 'Cozy Tea Girl', dataUrl: null },
+          3: { type: 'builtin', id: 'upload-slot-9', label: 'Neon Sunset Skyline', dataUrl: null }
+        },
+        uploadedPhotos: {}, // slotNum (1..10) -> dataUrl string
+        ble: {
+          serviceUuid: '0000ffe0-0000-1000-8000-00805f9b34fb',
+          charUuid: '0000ffe1-0000-1000-8000-00805f9b34fb',
+          btn1: '01',
+          btn2: '02',
+          btn3: '03'
+        },
+        likedIds: ['upload-slot-1']
       };
-    }
 
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, function (m) {
-        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
-      });
-    }
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return structuredClone(defaultState);
+          const p = JSON.parse(raw);
+          return {
+            forceSlots: { ...defaultState.forceSlots, ...(p.forceSlots || {}) },
+            uploadedPhotos: { ...(p.uploadedPhotos || {}) },
+            ble: { ...defaultState.ble, ...(p.ble || {}) },
+            likedIds: Array.isArray(p.likedIds) ? p.likedIds : defaultState.likedIds
+          };
+        } catch {
+          return structuredClone(defaultState);
+        }
+      }
 
-    function renderNotesList(filterText) {
-      const container = document.getElementById('notesListContainer');
-      const countEl = document.getElementById('noteCountTrigger');
-      const q = (filterText || '').trim().toLowerCase();
+      function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+        catch { showToast('Storage limit reached (try smaller images)'); }
+      }
 
-      const filtered = notes
-        .slice()
-        .sort(function (a, b) { return new Date(b.updatedAt) - new Date(a.updatedAt); })
-        .filter(function (n) {
-          if (!q) return true;
-          const tmp = document.createElement('div');
-          tmp.innerHTML = n.content || '';
-          return (tmp.innerText || '').toLowerCase().includes(q);
+      const state = loadState();
+
+      function buildCatalog() {
+        const uploadItems = UPLOAD_SLOT_DEFS.map(def => {
+          const customUrl = state.uploadedPhotos[def.slot];
+          return {
+            id: def.id,
+            slot: def.slot,
+            title: def.title,
+            artist: customUrl ? `@your_photo · Slot ${def.slot}/10` : `@slot_${def.slot}/10 · Placeholder`,
+            category: def.category,
+            tags: def.tags,
+            likes: def.likes,
+            isUploadSlot: true,
+            hasRealPhoto: Boolean(customUrl),
+            dataUrl: customUrl || null,
+            license: customUrl ? 'Your Photo' : 'Slot Placeholder',
+            svg: makeUploadSlotPlaceholder(def.slot, def.title, def.styleType)
+          };
+        });
+        return [...uploadItems, ...CC0_ARTWORKS];
+      }
+
+      let ARTWORKS = buildCatalog();
+
+      function shuffleArray(arr) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      }
+
+      let feedOrder = shuffleArray(ARTWORKS);
+      let activeCategory = 'All';
+      let activeSort = 'trending';
+      let activeNav = 'feed';
+      let viewMode = 'slideshow'; // 'slideshow' | 'grid'
+      let searchQuery = '';
+      let activeForceSlot = null;
+      let editingSlot = 1;
+      let viewerItems = [];
+      let viewerIndex = 0;
+      let heroIndex = 0;
+
+      let bleDevice = null;
+      let bleChar = null;
+
+      function refreshCatalog(reshuffle = false) {
+        ARTWORKS = buildCatalog();
+        if (reshuffle) {
+          feedOrder = shuffleArray(ARTWORKS);
+        } else {
+          const map = new Map(ARTWORKS.map(a => [a.id, a]));
+          feedOrder = feedOrder.map(item => map.get(item.id) || item);
+        }
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('spectator-toast');
+        el.textContent = msg;
+        el.classList.remove('opacity-0', '-translate-y-2');
+        el.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => {
+          el.classList.remove('opacity-100', 'translate-y-0');
+          el.classList.add('opacity-0', '-translate-y-2');
+        }, 1500);
+      }
+
+      function getSlotArtwork(slot) {
+        const spec = state.forceSlots[slot];
+        if (spec && spec.type === 'custom' && spec.dataUrl) {
+          return {
+            id: `force-${slot}`,
+            title: spec.label || `Force ${slot}`,
+            artist: '@custom_force',
+            category: 'Custom',
+            tags: ['#sketch', '#force'],
+            likes: 999,
+            license: 'Custom Force',
+            dataUrl: spec.dataUrl
+          };
+        }
+        return ARTWORKS.find(a => a.id === (spec && spec.id)) || ARTWORKS[slot - 1] || ARTWORKS[0];
+      }
+
+      function renderArtworkHtml(art) {
+        if (art && art.dataUrl) {
+          return `<img src="${art.dataUrl}" alt="${art.title}" class="w-full h-full object-contain rounded-xl" />`;
+        }
+        return (art && art.svg) || ARTWORKS[0].svg;
+      }
+
+      function getFilteredFeed() {
+        let list = feedOrder.slice();
+        if (activeNav === 'following') {
+          list = list.filter(a => state.likedIds.includes(a.id));
+        }
+        if (activeCategory !== 'All') {
+          list = list.filter(a => a.category === activeCategory);
+        }
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase().trim();
+          list = list.filter(a =>
+            a.title.toLowerCase().includes(q) ||
+            a.artist.toLowerCase().includes(q) ||
+            a.category.toLowerCase().includes(q) ||
+            a.tags.some(t => t.toLowerCase().includes(q))
+          );
+        }
+        if (activeSort === 'likes') {
+          list.sort((a, b) => b.likes - a.likes);
+        } else if (activeSort === 'newest') {
+          list.reverse();
+        }
+        return list;
+      }
+
+      function getDisplayedArt(item) {
+        if (activeForceSlot) {
+          return getSlotArtwork(activeForceSlot);
+        }
+        return item;
+      }
+
+      function renderSlideshow(animateSlide = true) {
+        const list = getFilteredFeed();
+        if (!list.length) return;
+        if (heroIndex >= list.length) heroIndex = 0;
+
+        const baseItem = list[heroIndex];
+        const shown = getDisplayedArt(baseItem);
+        const isLiked = state.likedIds.includes(baseItem.id);
+
+        const wrap = document.getElementById('hero-art-wrap');
+        wrap.innerHTML = renderArtworkHtml(shown);
+        if (animateSlide) {
+          wrap.classList.remove('slide-fade-in');
+          void wrap.offsetWidth;
+          wrap.classList.add('slide-fade-in');
+        }
+
+        const badge = document.getElementById('hero-slot-badge');
+        if (activeForceSlot) {
+          badge.textContent = `FORCE ${activeForceSlot} ACTIVE · Locked`;
+          badge.className = 'px-2.5 py-1 rounded-full bg-rose-600 text-white text-[11px] font-bold tracking-wide border border-white/25';
+        } else if (baseItem.slot) {
+          badge.textContent = `Slot ${baseItem.slot}/10 · Random Slide`;
+          badge.className = 'px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md text-white text-[11px] font-bold tracking-wide border border-white/15';
+        } else {
+          badge.textContent = 'CC0 Catalog · Random Slide';
+          badge.className = 'px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md text-white text-[11px] font-bold tracking-wide border border-white/15';
+        }
+
+        document.getElementById('hero-license-badge').textContent = shown.license || 'CC0';
+        document.getElementById('hero-counter').textContent = `${heroIndex + 1} / ${list.length}`;
+        document.getElementById('hero-title').textContent = shown.title;
+        document.getElementById('hero-artist').textContent = `${baseItem.artist} · ${baseItem.category}`;
+        document.getElementById('hero-heart').textContent = isLiked ? '♥' : '♡';
+        document.getElementById('hero-likes').textContent = String(baseItem.likes + (isLiked ? 1 : 0));
+
+        document.getElementById('feed-summary').textContent = `${list.length} artworks (${Object.keys(state.uploadedPhotos).length}/10 real photos loaded)`;
+        document.getElementById('active-filter-label').textContent = activeForceSlot ? `Force ${activeForceSlot} Locked` : 'Manual Random Slideshow';
+
+        const thumbs = document.getElementById('slideshow-thumbs');
+        thumbs.innerHTML = '';
+        list.forEach((item, idx) => {
+          const disp = getDisplayedArt(item);
+          const btn = document.createElement('button');
+          const active = idx === heroIndex;
+          btn.className = `shrink-0 w-16 h-16 rounded-xl art-surface p-1 border overflow-hidden transition ${
+            active ? 'border-indigo-600 ring-2 ring-indigo-500/35 scale-105' : 'border-black/10 opacity-75 hover:opacity-100'
+          }`;
+          btn.innerHTML = renderArtworkHtml(disp);
+          btn.addEventListener('click', () => {
+            heroIndex = idx;
+            renderSlideshow(true);
+          });
+          thumbs.appendChild(btn);
+        });
+      }
+
+      function renderGallery() {
+        renderSlideshow(false);
+
+        const list = getFilteredFeed();
+        const grid = document.getElementById('gallery-grid');
+        grid.innerHTML = '';
+        document.getElementById('grid-summary').textContent = `${list.length} community artworks`;
+
+        list.forEach((item, idx) => {
+          const shown = getDisplayedArt(item);
+          const isLiked = state.likedIds.includes(item.id);
+
+          const card = document.createElement('article');
+          card.className = 'bg-white rounded-2xl border border-[var(--border-soft)] overflow-hidden shadow-sm flex flex-col cursor-pointer active:scale-[0.99] transition';
+          card.innerHTML = `
+            <div class="aspect-square art-surface p-2.5 flex items-center justify-center overflow-hidden">
+              ${renderArtworkHtml(shown)}
+            </div>
+            <div class="p-2.5 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[13px] font-bold text-[#141720] truncate">${item.title}</span>
+                  ${item.slot ? `<span class="shrink-0 px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[9px] font-bold">Slot ${item.slot}</span>` : ''}
+                </div>
+                <div class="text-[11px] text-[#646b7d] truncate">${item.artist} · ${item.category}</div>
+              </div>
+              <button data-like-id="${item.id}" class="like-btn shrink-0 px-2 py-1 rounded-full bg-[#f1f3f9] text-[11px] font-semibold ${isLiked ? 'text-rose-600' : 'text-[#141720]'}">
+                ${isLiked ? '♥' : '♡'} ${item.likes + (isLiked ? 1 : 0)}
+              </button>
+            </div>
+          `;
+
+          card.addEventListener('click', (e) => {
+            if (e.target.closest('.like-btn')) return;
+            openViewer(list, idx);
+          });
+
+          card.querySelector('.like-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            toggleLike(item.id);
+          });
+
+          grid.appendChild(card);
+        });
+      }
+
+      function setViewMode(mode) {
+        viewMode = mode;
+        const isGrid = mode === 'grid';
+        document.getElementById('slideshow-view').classList.toggle('hidden', isGrid);
+        document.getElementById('grid-view').classList.toggle('hidden', !isGrid);
+        document.getElementById('view-mode-toggle').textContent = isGrid ? 'Slideshow' : 'Grid View';
+      }
+
+      function stepHero(delta) {
+        const list = getFilteredFeed();
+        if (!list.length) return;
+        heroIndex = (heroIndex + delta + list.length) % list.length;
+        renderSlideshow(true);
+      }
+
+      function toggleLike(id) {
+        const i = state.likedIds.indexOf(id);
+        if (i >= 0) state.likedIds.splice(i, 1);
+        else state.likedIds.push(id);
+        saveState();
+        renderGallery();
+        updateViewerMeta();
+      }
+
+      // ==================== FULL-SCREEN VIEWER ====================
+      function openViewer(items, idx) {
+        viewerItems = items.length ? items : feedOrder;
+        viewerIndex = Math.max(0, Math.min(viewerItems.length - 1, idx));
+        document.getElementById('photo-viewer').classList.remove('hidden');
+        document.getElementById('photo-viewer').classList.add('flex');
+        renderViewerSlides();
+      }
+
+      function closeViewer() {
+        document.getElementById('photo-viewer').classList.add('hidden');
+        document.getElementById('photo-viewer').classList.remove('flex');
+      }
+
+      function renderViewerSlides() {
+        const track = document.getElementById('viewer-track');
+        track.style.width = `${viewerItems.length * 100}%`;
+        track.innerHTML = '';
+
+        viewerItems.forEach((item) => {
+          const shown = getDisplayedArt(item);
+          const slide = document.createElement('div');
+          slide.className = 'h-full shrink-0 flex items-center justify-center px-5 py-24';
+          slide.style.width = `${100 / viewerItems.length}%`;
+          slide.innerHTML = `
+            <div class="w-full max-w-lg aspect-square rounded-3xl art-surface p-4 shadow-2xl border border-white/10 flex items-center justify-center">
+              ${renderArtworkHtml(shown)}
+            </div>
+          `;
+          track.appendChild(slide);
         });
 
-      countEl.textContent = notes.length + (notes.length === 1 ? ' Note' : ' Notes');
-
-      if (!filtered.length) {
-        container.innerHTML = '<div style="padding:18px;text-align:center;color:var(--text-secondary);font-size:15px;">No Notes</div>';
-        return;
+        setTrackPosition(viewerIndex, false);
+        renderFilmstrip();
+        updateViewerMeta();
       }
 
-      container.innerHTML = '';
-      filtered.forEach(function (note) {
-        const info = extractTitleAndPreview(note.content);
+      function renderFilmstrip() {
+        const strip = document.getElementById('filmstrip');
+        strip.innerHTML = '';
+        viewerItems.forEach((item, idx) => {
+          const shown = getDisplayedArt(item);
+          const thumb = document.createElement('button');
+          const active = idx === viewerIndex;
+          thumb.className = `shrink-0 rounded-lg art-surface p-0.5 overflow-hidden border transition-all ${
+            active ? 'w-11 h-11 border-indigo-400 border-2 scale-105' : 'w-9 h-9 border-white/20 opacity-70'
+          }`;
+          thumb.innerHTML = renderArtworkHtml(shown);
+          thumb.addEventListener('click', () => {
+            viewerIndex = idx;
+            setTrackPosition(idx, true);
+            renderFilmstrip();
+            updateViewerMeta();
+          });
+          strip.appendChild(thumb);
+        });
+      }
+
+      function updateViewerMeta() {
+        const item = viewerItems[viewerIndex];
+        if (!item) return;
+        const isLiked = state.likedIds.includes(item.id);
+        document.getElementById('viewer-title').textContent = item.title;
+        document.getElementById('viewer-artist').textContent = item.artist;
+        document.getElementById('viewer-category').textContent = item.category;
+        document.getElementById('viewer-tags').textContent = item.tags.join(' ');
+        document.getElementById('viewer-counter').textContent = `${viewerIndex + 1} / ${viewerItems.length}`;
+        document.getElementById('viewer-heart').textContent = isLiked ? '♥' : '♡';
+        document.getElementById('viewer-likes-count').textContent = String(item.likes + (isLiked ? 1 : 0));
+      }
+
+      function setTrackPosition(index, animate = true) {
+        const track = document.getElementById('viewer-track');
+        if (!animate) track.classList.add('dragging');
+        else track.classList.remove('dragging');
+        track.style.transform = `translate3d(${-(index * (100 / viewerItems.length))}%, 0, 0)`;
+      }
+
+      (function setupSwipe() {
+        const stage = document.getElementById('viewer-stage');
+        const track = document.getElementById('viewer-track');
+        let startX = 0, curX = 0, dragging = false;
+
+        stage.addEventListener('pointerdown', (e) => {
+          dragging = true;
+          startX = curX = e.clientX;
+          track.classList.add('dragging');
+        });
+        window.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          curX = e.clientX;
+          const dx = curX - startX;
+          const w = stage.clientWidth || 1;
+          const base = -(viewerIndex * (100 / viewerItems.length));
+          track.style.transform = `translate3d(${base + (dx / w) * (100 / viewerItems.length)}%, 0, 0)`;
+        });
+        window.addEventListener('pointerup', () => {
+          if (!dragging) return;
+          dragging = false;
+          track.classList.remove('dragging');
+          const dx = curX - startX;
+          if (Math.abs(dx) > 55) {
+            if (dx < 0 && viewerIndex < viewerItems.length - 1) viewerIndex++;
+            else if (dx > 0 && viewerIndex > 0) viewerIndex--;
+          }
+          setTrackPosition(viewerIndex, true);
+          renderFilmstrip();
+          updateViewerMeta();
+        });
+      })();
+
+      // ==================== FORCE CONTROLS ====================
+      function triggerForce(slot) {
+        activeForceSlot = activeForceSlot === slot ? null : slot;
+        renderGallery();
+        if (!document.getElementById('photo-viewer').classList.contains('hidden')) {
+          renderViewerSlides();
+        }
+        updateSecretUI();
+      }
+
+      function setRandomMode() {
+        activeForceSlot = null;
+        feedOrder = shuffleArray(ARTWORKS);
+        heroIndex = 0;
+        renderGallery();
+        if (!document.getElementById('photo-viewer').classList.contains('hidden')) {
+          renderViewerSlides();
+        }
+        updateSecretUI();
+      }
+
+      // ==================== SECRET MENU, PHOTO BINDER & SKETCHPAD ====================
+      function openSecretModal() {
+        syncInputs();
+        updateSecretUI();
+        renderBuiltinPicker();
+        renderSlotPreview();
+        renderBinderSlots();
+        document.getElementById('secret-modal').classList.remove('hidden');
+      }
+
+      function closeSecretModal() {
+        document.getElementById('secret-modal').classList.add('hidden');
+      }
+
+      function renderBinderSlots() {
+        const list = document.getElementById('binder-slots-list');
+        list.innerHTML = '';
+        UPLOAD_SLOT_DEFS.forEach(def => {
+          const hasPhoto = Boolean(state.uploadedPhotos[def.slot]);
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-slate-200';
+          row.innerHTML = `
+            <div class="min-w-0">
+              <div class="text-[12px] font-bold text-slate-900 truncate">${def.slot}. ${def.title}</div>
+              <div class="text-[10px] ${hasPhoto ? 'text-emerald-600 font-semibold' : 'text-slate-500'}">${hasPhoto ? 'Photo Attached' : 'Placeholder Active'}</div>
+            </div>
+            <label class="shrink-0 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-800 cursor-pointer">
+              Attach
+              <input type="file" accept="image/*" data-binder-slot="${def.slot}" class="hidden" />
+            </label>
+          `;
+          row.querySelector('input').addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (file) attachFilesToBinder([file], def.slot - 1);
+          });
+          list.appendChild(row);
+        });
+      }
+
+      function attachFilesToBinder(files, startSlotIdx = 0) {
+        const valid = Array.from(files).filter(f => f.type.startsWith('image/')).slice(0, 10);
+        if (!valid.length) return;
+        let loaded = 0;
+        valid.forEach((file, i) => {
+          const slotNum = ((startSlotIdx + i) % 10) + 1;
+          const reader = new FileReader();
+          reader.onload = () => {
+            state.uploadedPhotos[slotNum] = reader.result;
+            loaded++;
+            if (loaded === valid.length) {
+              saveState();
+              refreshCatalog(false);
+              renderGallery();
+              renderBinderSlots();
+              renderBuiltinPicker();
+              showToast(`Attached ${valid.length} photo${valid.length > 1 ? 's' : ''} to binder`);
+            }
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      document.getElementById('binder-multi-input').addEventListener('change', (e) => {
+        if (e.target.files && e.target.files.length) attachFilesToBinder(e.target.files, 0);
+      });
+
+      document.getElementById('binder-clear-btn').addEventListener('click', () => {
+        state.uploadedPhotos = {};
+        saveState();
+        refreshCatalog(false);
+        renderGallery();
+        renderBinderSlots();
+        renderBuiltinPicker();
+        showToast('Reset binder to placeholders');
+      });
+
+      const dropzone = document.getElementById('binder-dropzone');
+      ['dragenter', 'dragover'].forEach(ev => {
+        dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.add('border-indigo-600', 'bg-indigo-50/50'); });
+      });
+      ['dragleave', 'drop'].forEach(ev => {
+        dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.remove('border-indigo-600', 'bg-indigo-50/50'); });
+      });
+      dropzone.addEventListener('drop', (e) => {
+        if (e.dataTransfer && e.dataTransfer.files) attachFilesToBinder(e.dataTransfer.files, 0);
+      });
+
+      function updateSecretUI() {
+        const txt = document.getElementById('force-status-text');
+        txt.textContent = activeForceSlot
+          ? `Mode: FORCE ${activeForceSlot} (every swipe shows ${getSlotArtwork(activeForceSlot).title})`
+          : 'Mode: Random Shuffle';
+        document.querySelectorAll('.force-trigger-btn').forEach(btn => {
+          const s = Number(btn.dataset.forceSlot);
+          const active = activeForceSlot === s;
+          btn.classList.toggle('bg-indigo-600', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('bg-slate-100', !active);
+        });
+      }
+
+      function syncInputs() {
+        document.getElementById('ble-service-uuid').value = state.ble.serviceUuid;
+        document.getElementById('ble-char-uuid').value = state.ble.charUuid;
+        document.getElementById('ble-btn-1').value = state.ble.btn1;
+        document.getElementById('ble-btn-2').value = state.ble.btn2;
+        document.getElementById('ble-btn-3').value = state.ble.btn3;
+      }
+
+      function renderSlotPreview() {
+        const art = getSlotArtwork(editingSlot);
+        document.getElementById('slot-label-title').textContent = `Force ${editingSlot}: ${art.title}`;
+        document.getElementById('slot-preview-box').innerHTML = renderArtworkHtml(art);
+        document.querySelectorAll('.edit-slot-tab').forEach(tab => {
+          const active = Number(tab.dataset.editSlot) === editingSlot;
+          tab.classList.toggle('bg-white', active);
+          tab.classList.toggle('shadow-sm', active);
+          tab.classList.toggle('text-slate-500', !active);
+        });
+      }
+
+      function renderBuiltinPicker() {
+        const picker = document.getElementById('builtin-picker');
+        picker.innerHTML = '';
+        const spec = state.forceSlots[editingSlot];
+        ARTWORKS.forEach(art => {
+          const btn = document.createElement('button');
+          const selected = spec && spec.type === 'builtin' && spec.id === art.id;
+          btn.className = `aspect-square rounded-xl border art-surface p-1 overflow-hidden ${
+            selected ? 'border-indigo-600 ring-2 ring-indigo-500/30' : 'border-slate-200'
+          }`;
+          btn.innerHTML = renderArtworkHtml(art);
+          btn.title = art.title;
+          btn.addEventListener('click', () => {
+            state.forceSlots[editingSlot] = { type: 'builtin', id: art.id, label: art.title, dataUrl: null };
+            saveState();
+            renderSlotPreview();
+            renderBuiltinPicker();
+            renderGallery();
+            if (!document.getElementById('photo-viewer').classList.contains('hidden')) renderViewerSlides();
+          });
+          picker.appendChild(btn);
+        });
+      }
+
+      // Sketchpad with Undo
+      const pad = document.getElementById('sketch-pad');
+      const padCtx = pad.getContext('2d');
+      const padHistory = [];
+      let drawingPad = false;
+
+      function pushPadHistory() {
+        padHistory.push(padCtx.getImageData(0, 0, pad.width, pad.height));
+        if (padHistory.length > 20) padHistory.shift();
+      }
+
+      function padPt(e) {
+        const r = pad.getBoundingClientRect();
+        return {
+          x: ((e.clientX - r.left) / r.width) * pad.width,
+          y: ((e.clientY - r.top) / r.height) * pad.height
+        };
+      }
+
+      pad.addEventListener('pointerdown', (e) => {
+        pushPadHistory();
+        drawingPad = true;
+        const p = padPt(e);
+        padCtx.strokeStyle = document.getElementById('pad-color').value;
+        padCtx.lineWidth = Number(document.getElementById('pad-size').value);
+        padCtx.lineCap = 'round';
+        padCtx.lineJoin = 'round';
+        padCtx.beginPath();
+        padCtx.moveTo(p.x, p.y);
+      });
+      pad.addEventListener('pointermove', (e) => {
+        if (!drawingPad) return;
+        const p = padPt(e);
+        padCtx.lineTo(p.x, p.y);
+        padCtx.stroke();
+      });
+      window.addEventListener('pointerup', () => { drawingPad = false; });
+
+      document.getElementById('toggle-draw-pad-btn').addEventListener('click', () => {
+        document.getElementById('draw-pad-wrap').classList.toggle('hidden');
+      });
+      document.getElementById('undo-pad-btn').addEventListener('click', () => {
+        const prev = padHistory.pop();
+        if (prev) padCtx.putImageData(prev, 0, 0);
+      });
+      document.getElementById('clear-pad-btn').addEventListener('click', () => {
+        pushPadHistory();
+        padCtx.clearRect(0, 0, pad.width, pad.height);
+      });
+      document.getElementById('save-pad-btn').addEventListener('click', () => {
+        state.forceSlots[editingSlot] = {
+          type: 'custom',
+          id: null,
+          label: `Custom Sketch ${editingSlot}`,
+          dataUrl: pad.toDataURL('image/png')
+        };
+        saveState();
+        renderSlotPreview();
+        renderBuiltinPicker();
+        renderGallery();
+        if (!document.getElementById('photo-viewer').classList.contains('hidden')) renderViewerSlides();
+        showToast(`Saved to Force ${editingSlot}`);
+      });
+
+      document.getElementById('slot-upload-input').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.forceSlots[editingSlot] = {
+            type: 'custom',
+            id: null,
+            label: file.name.slice(0, 24),
+            dataUrl: reader.result
+          };
+          saveState();
+          renderSlotPreview();
+          renderBuiltinPicker();
+          renderGallery();
+          if (!document.getElementById('photo-viewer').classList.contains('hidden')) renderViewerSlides();
+        };
+        reader.readAsDataURL(file);
+      });
+
+      // ==================== WEB BLUETOOTH LE ====================
+      function logBle(msg) {
+        const log = document.getElementById('ble-log');
         const row = document.createElement('div');
-        row.className = 'note-row';
-
-        const item = document.createElement('div');
-        item.className = 'note-item';
-        item.innerHTML =
-          '<div class="note-item-title">' + escapeHtml(info.title) + '</div>' +
-          '<div class="note-item-meta">' +
-            '<span>' + formatListDate(note.updatedAt) + '</span>' +
-            '<span>' + escapeHtml(info.preview) + '</span>' +
-          '</div>';
-        item.onclick = function () { openNote(note.id); };
-
-        const delBtn = document.createElement('button');
-        delBtn.className = 'note-delete-btn';
-        delBtn.type = 'button';
-        delBtn.textContent = 'Delete';
-        delBtn.onclick = function (e) {
-          e.stopPropagation();
-          deleteNote(note.id);
-        };
-
-        let startX = 0;
-        item.addEventListener('touchstart', function (e) {
-          startX = e.touches[0].clientX;
-        }, { passive: true });
-        item.addEventListener('touchend', function (e) {
-          const dx = e.changedTouches[0].clientX - startX;
-          if (dx < -45) row.classList.add('show-delete');
-          if (dx > 30) row.classList.remove('show-delete');
-        }, { passive: true });
-
-        row.appendChild(item);
-        row.appendChild(delBtn);
-        container.appendChild(row);
-      });
-    }
-
-    function createNewNote() {
-      const now = new Date().toISOString();
-      const note = {
-        id: 'n_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        content: '',
-        createdAt: now,
-        updatedAt: now
-      };
-      notes.unshift(note);
-      saveNotes();
-      openNote(note.id);
-    }
-
-    function openNote(id) {
-      const note = notes.find(function (n) { return n.id === id; });
-      if (!note) return;
-      currentNoteId = id;
-      document.getElementById('editorTimestamp').textContent = formatNotesTimestamp(new Date(note.updatedAt));
-      const editor = document.getElementById('editorBody');
-      editor.innerHTML = note.content || '';
-      rebindChecklistCircles();
-      document.getElementById('listView').classList.add('behind');
-      document.getElementById('editorView').classList.add('active');
-    }
-
-    function rebindChecklistCircles() {
-      const rows = document.querySelectorAll('#editorBody .checklist-row');
-      rows.forEach(function (row) {
-        const circle = row.querySelector('.checklist-circle');
-        if (!circle) return;
-        circle.onclick = function () {
-          row.classList.toggle('checked');
-          circle.innerHTML = row.classList.contains('checked') ? '&#10003;' : '';
-          saveCurrentNoteContent();
-        };
-      });
-    }
-
-    function closeEditor() {
-      saveCurrentNoteContent();
-      const text = getEditorPlainText();
-      if (psConfig.enabled && psConfig.trigger === 'done' && text) {
-        sendToPeekSmith(text);
+        row.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+        log.prepend(row);
       }
-      document.getElementById('editorView').classList.remove('active');
-      document.getElementById('listView').classList.remove('behind');
-      currentNoteId = null;
-      renderNotesList(document.getElementById('searchInput').value);
-    }
 
-    function deleteNote(id) {
-      notes = notes.filter(function (n) { return n.id !== id; });
-      saveNotes();
-      renderNotesList(document.getElementById('searchInput').value);
-    }
-
-    function getEditorPlainText() {
-      const editor = document.getElementById('editorBody');
-      return (editor.innerText || '').trim();
-    }
-
-    function saveCurrentNoteContent() {
-      if (!currentNoteId) return;
-      const note = notes.find(function (n) { return n.id === currentNoteId; });
-      if (!note) return;
-      note.content = document.getElementById('editorBody').innerHTML;
-      note.updatedAt = new Date().toISOString();
-      saveNotes();
-    }
-
-    function insertChecklistItem() {
-      const editor = document.getElementById('editorBody');
-      const row = document.createElement('div');
-      row.className = 'checklist-row';
-      row.contentEditable = 'false';
-
-      const circle = document.createElement('div');
-      circle.className = 'checklist-circle';
-      circle.onclick = function () {
-        row.classList.toggle('checked');
-        circle.innerHTML = row.classList.contains('checked') ? '&#10003;' : '';
-        saveCurrentNoteContent();
-      };
-
-      const text = document.createElement('div');
-      text.className = 'checklist-text';
-      text.contentEditable = 'true';
-      text.innerHTML = '<br>';
-
-      row.appendChild(circle);
-      row.appendChild(text);
-      editor.appendChild(row);
-      text.focus();
-      saveCurrentNoteContent();
-    }
-
-    // Write a single chunk to a single BLE characteristic using the best supported write method
-    async function writeBleChunk(characteristic, chunk) {
-      const props = characteristic.properties || {};
-      if (props.writeWithoutResponse && typeof characteristic.writeValueWithoutResponse === 'function') {
-        await characteristic.writeValueWithoutResponse(chunk);
-        return true;
+      function setBleUI(connected) {
+        document.getElementById('ble-status-dot').className = `w-2.5 h-2.5 rounded-full ${connected ? 'bg-emerald-500' : 'bg-slate-400'}`;
+        document.getElementById('ble-connect-btn').classList.toggle('hidden', connected);
+        document.getElementById('ble-disconnect-btn').classList.toggle('hidden', !connected);
       }
-      if (props.write && typeof characteristic.writeValueWithResponse === 'function') {
-        await characteristic.writeValueWithResponse(chunk);
-        return true;
+
+      function handleBleBytes(dv) {
+        if (!dv || dv.byteLength === 0) return;
+        const hex = Array.from(new Uint8Array(dv.buffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+        logBle(`RX: 0x${hex}`);
+        if (hex === state.ble.btn1.replace(/^0x/, '')) triggerForce(1);
+        else if (hex === state.ble.btn2.replace(/^0x/, '')) triggerForce(2);
+        else if (hex === state.ble.btn3.replace(/^0x/, '')) triggerForce(3);
       }
-      if (typeof characteristic.writeValue === 'function') {
-        await characteristic.writeValue(chunk);
-        return true;
-      }
-      return false;
-    }
 
-    // Covert PeekSmith Dispatcher
-    async function sendToPeekSmith(rawText) {
-      const text = String(rawText || '').trim();
-      if (!text || !psConfig.enabled) return;
+      document.getElementById('ble-connect-btn').addEventListener('click', async () => {
+        state.ble.serviceUuid = document.getElementById('ble-service-uuid').value.trim().toLowerCase();
+        state.ble.charUuid = document.getElementById('ble-char-uuid').value.trim().toLowerCase();
+        state.ble.btn1 = document.getElementById('ble-btn-1').value.trim().toLowerCase();
+        state.ble.btn2 = document.getElementById('ble-btn-2').value.trim().toLowerCase();
+        state.ble.btn3 = document.getElementById('ble-btn-3').value.trim().toLowerCase();
+        saveState();
 
-      const diag = document.getElementById('psLastDiag');
-      const encoded = encodeURIComponent(text);
-
-      try {
-        if (psConfig.mode === 'urlscheme') {
-          const base = psConfig.schemePreset === 'custom'
-            ? (psConfig.customScheme || 'peeksmith://?text=')
-            : psConfig.schemePreset;
-          let url = base + encoded;
-          if (psConfig.returnScheme) {
-            url += '&return=' + encodeURIComponent(psConfig.returnScheme);
-          }
-          const iframe = document.getElementById('hiddenSchemeFrame');
-          iframe.src = url;
-          diag.textContent = 'Last URL sent: ' + url;
+        if (!navigator.bluetooth) {
+          logBle('Web Bluetooth not supported in this browser.');
           return;
         }
-
-        if (psConfig.mode === 'webhook') {
-          let url = '';
-          if (psConfig.webhookPreset === 'ps-thump') {
-            url = 'https://bsmagic.app/api/ps-thump.php?push=1&token=' + encodeURIComponent(psConfig.token) + '&thump=' + encoded;
-          } else if (psConfig.webhookPreset === 'textbuffer') {
-            url = 'https://bsmagic.app/api/textbuffer.php?action=save&token=' + encodeURIComponent(psConfig.token) + '&text=' + encoded;
-          } else {
-            url = (psConfig.webhookUrl || '').replace('{text}', encoded);
-          }
-          if (!url) return;
-          await fetch(url, { method: 'GET', mode: 'no-cors', cache: 'no-store' });
-          diag.textContent = 'Last Webhook sent: ' + url;
-          return;
-        }
-
-        if (psConfig.mode === 'ble') {
-          if (bleCharacteristics.length === 0 && bleDevice && psConfig.bleAutoReconnect) {
-            diag.textContent = 'BLE link dropped — attempting reconnect...';
-            await connectBle(true);
-          }
-          if (bleCharacteristics.length === 0) {
-            diag.textContent = 'BLE not connected. Open in Bluefy on HTTPS & pair first.';
-            return;
-          }
-
-          // Encode UTF-8 bytes with trailing newline and chunk into 20-byte MTU-safe pieces
-          const encoder = new TextEncoder();
-          const fullPayload = encoder.encode(text + '\n');
-          const chunks = [];
-          for (let offset = 0; offset < fullPayload.length; offset += 20) {
-            chunks.push(fullPayload.slice(offset, offset + 20));
-          }
-
-          // Try writing all chunks to every discovered writable characteristic
-          let acceptedCount = 0;
-          const totalHandles = bleCharacteristics.length;
-          for (let i = 0; i < totalHandles; i++) {
-            const charHandle = bleCharacteristics[i];
-            let handleOk = true;
-            for (let c = 0; c < chunks.length; c++) {
-              try {
-                const wrote = await writeBleChunk(charHandle, chunks[c]);
-                if (!wrote) {
-                  handleOk = false;
-                  break;
-                }
-              } catch (writeErr) {
-                handleOk = false;
-                break;
-              }
-            }
-            if (handleOk) acceptedCount++;
-          }
-
-          diag.textContent = 'Last BLE sent: ' + text + ' (written to ' + acceptedCount + '/' + totalHandles + ' handles)';
-        }
-      } catch (err) {
-        diag.textContent = 'Send error: ' + (err && err.message ? err.message : String(err));
-      }
-    }
-
-    function updateBleDeviceInfo(statusText) {
-      const el = document.getElementById('psBleDeviceInfo');
-      if (el) el.textContent = statusText;
-    }
-
-    async function attachBleGatt(device) {
-      bleServer = await device.gatt.connect();
-      bleCharacteristics = [];
-
-      let services = [];
-      try {
-        services = await bleServer.getPrimaryServices();
-      } catch (e) {
-        for (let i = 0; i < BLE_OPTIONAL_SERVICES.length; i++) {
-          try {
-            const svc = await bleServer.getPrimaryService(BLE_OPTIONAL_SERVICES[i]);
-            services.push(svc);
-          } catch (err2) {}
-        }
-      }
-
-      for (let s = 0; s < services.length; s++) {
         try {
-          const chars = await services[s].getCharacteristics();
-          for (let j = 0; j < chars.length; j++) {
-            const c = chars[j];
-            if (c && c.properties && (c.properties.write || c.properties.writeWithoutResponse)) {
-              bleCharacteristics.push(c);
-            }
-          }
-        } catch (err3) {}
-      }
-
-      psConfig.bleLastDeviceName = device.name || 'PeekSmith';
-      try {
-        localStorage.setItem(PS_KEY, JSON.stringify(psConfig));
-      } catch (e) {}
-
-      if (bleCharacteristics.length > 0) {
-        updateBleDeviceInfo('Device: Connected to ' + psConfig.bleLastDeviceName + ' (' + bleCharacteristics.length + ' writable handles)');
-      } else {
-        updateBleDeviceInfo('Device: Connected to ' + psConfig.bleLastDeviceName + ' (0 writable handles)');
-      }
-    }
-
-    async function connectBle(isReconnect) {
-      const msg = document.getElementById('psBleSupportMsg');
-      if (!navigator.bluetooth) {
-        msg.textContent = 'Web Bluetooth is not supported in Safari. Open this HTTPS link in Bluefy to connect directly via BLE.';
-        updateBleDeviceInfo('Device: Unsupported in Safari WebKit');
-        return;
-      }
-      bleManualDisconnect = false;
-      clearTimeout(bleReconnectTimer);
-
-      try {
-        msg.textContent = isReconnect ? 'Reconnecting to PeekSmith...' : 'Searching for PeekSmith...';
-        if (!isReconnect || !bleDevice) {
           bleDevice = await navigator.bluetooth.requestDevice({
             acceptAllDevices: true,
-            optionalServices: BLE_OPTIONAL_SERVICES
+            optionalServices: [state.ble.serviceUuid]
           });
-          bleDevice.removeEventListener('gattserverdisconnected', handleBleDisconnected);
-          bleDevice.addEventListener('gattserverdisconnected', handleBleDisconnected);
+          bleDevice.addEventListener('gattserverdisconnected', () => {
+            setBleUI(false);
+            logBle('Disconnected.');
+          });
+          const server = await bleDevice.gatt.connect();
+          const service = await server.getPrimaryService(state.ble.serviceUuid);
+          bleChar = await service.getCharacteristic(state.ble.charUuid);
+          await bleChar.startNotifications();
+          bleChar.addEventListener('characteristicvaluechanged', (ev) => handleBleBytes(ev.target.value));
+          setBleUI(true);
+          logBle(`Connected to ${bleDevice.name || 'Peeksmith'}`);
+        } catch (err) {
+          logBle(`Error: ${err.message || err}`);
         }
-
-        await attachBleGatt(bleDevice);
-        msg.textContent = bleCharacteristics.length > 0
-          ? 'Connected to ' + (bleDevice.name || 'PeekSmith') + '. Ready (' + bleCharacteristics.length + ' handles).'
-          : 'Connected, but no writable characteristics found.';
-      } catch (err) {
-        msg.textContent = 'BLE error: ' + (err && err.message ? err.message : String(err));
-        updateBleDeviceInfo('Device: Disconnected');
-      }
-    }
-
-    function handleBleDisconnected() {
-      bleCharacteristics = [];
-      bleServer = null;
-      updateBleDeviceInfo('Device: Disconnected (' + (psConfig.bleLastDeviceName || 'PeekSmith') + ')');
-      if (!bleManualDisconnect && psConfig.bleAutoReconnect && bleDevice) {
-        clearTimeout(bleReconnectTimer);
-        bleReconnectTimer = setTimeout(function () {
-          connectBle(true);
-        }, 1800);
-      }
-    }
-
-    function disconnectBle() {
-      bleManualDisconnect = true;
-      clearTimeout(bleReconnectTimer);
-      bleCharacteristics = [];
-      if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
-        try { bleDevice.gatt.disconnect(); } catch (e) {}
-      }
-      updateBleDeviceInfo('Device: Disconnected (Manual)');
-      document.getElementById('psBleSupportMsg').textContent = 'Disconnected from PeekSmith BLE.';
-    }
-
-    function testSend() {
-      savePsConfig();
-      sendToPeekSmith('HELLO');
-    }
-
-    // Action Sheets
-    function openSheet(title, buttons) {
-      document.getElementById('sheetTitle').textContent = title;
-      const box = document.getElementById('sheetButtons');
-      box.innerHTML = '';
-      buttons.forEach(function (b) {
-        const el = document.createElement('button');
-        el.type = 'button';
-        el.className = 'sheet-btn' + (b.className ? ' ' + b.className : '');
-        el.textContent = b.label;
-        el.onclick = function () {
-          closeActionSheet();
-          if (b.onClick) b.onClick();
-        };
-        box.appendChild(el);
       });
-      document.getElementById('actionBackdrop').classList.add('open');
-    }
 
-    function closeActionSheet() {
-      document.getElementById('actionBackdrop').classList.remove('open');
-    }
+      document.getElementById('ble-disconnect-btn').addEventListener('click', () => {
+        if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) bleDevice.gatt.disconnect();
+        setBleUI(false);
+      });
 
-    function copyTextFallback(text) {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-      } catch (e) {}
-    }
+      // ==================== EVENTS ====================
+      document.getElementById('view-mode-toggle').addEventListener('click', () => {
+        setViewMode(viewMode === 'slideshow' ? 'grid' : 'slideshow');
+      });
 
-    function openShareSheet() {
-      const text = getEditorPlainText();
-      openSheet('Share Note', [
-        {
-          label: 'Copy Text',
-          onClick: function () { copyTextFallback(text); }
-        },
-        { label: 'Cancel', className: 'accent' }
-      ]);
-    }
+      document.getElementById('hero-prev-btn').addEventListener('click', (e) => { e.stopPropagation(); stepHero(-1); });
+      document.getElementById('hero-next-btn').addEventListener('click', (e) => { e.stopPropagation(); stepHero(1); });
+      document.getElementById('slideshow-prev-action').addEventListener('click', () => stepHero(-1));
+      document.getElementById('slideshow-next-action').addEventListener('click', () => stepHero(1));
+      document.getElementById('hero-stage').addEventListener('click', () => {
+        openViewer(getFilteredFeed(), heroIndex);
+      });
 
-    function openMoreSheet() {
-      openSheet('Note Options', [
-        { label: 'Insert Checklist', onClick: insertChecklistItem },
-        { label: 'Send Current Note Now', onClick: function () { sendToPeekSmith(getEditorPlainText()); } },
-        {
-          label: 'Delete Note',
-          className: 'danger',
-          onClick: function () {
-            if (currentNoteId) deleteNote(currentNoteId);
-            closeEditor();
+      document.getElementById('hero-like-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        const list = getFilteredFeed();
+        if (list[heroIndex]) toggleLike(list[heroIndex].id);
+      });
+
+      document.getElementById('slideshow-shuffle-btn').addEventListener('click', () => {
+        feedOrder = shuffleArray(ARTWORKS);
+        heroIndex = 0;
+        renderGallery();
+        showToast('Slideshow reshuffled (manual)');
+      });
+
+      document.getElementById('slideshow-lightbox-btn').addEventListener('click', () => {
+        openViewer(getFilteredFeed(), heroIndex);
+      });
+
+      document.querySelectorAll('.cat-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+          activeCategory = pill.dataset.category;
+          heroIndex = 0;
+          document.querySelectorAll('.cat-pill').forEach(p => {
+            const on = p === pill;
+            p.classList.toggle('bg-[#141720]', on);
+            p.classList.toggle('text-white', on);
+            p.classList.toggle('bg-[#eef0f6]', !on);
+            p.classList.toggle('text-[#141720]', !on);
+          });
+          renderGallery();
+        });
+      });
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeNav = btn.dataset.nav;
+          heroIndex = 0;
+          document.querySelectorAll('.nav-btn').forEach(b => {
+            const on = b === btn;
+            b.classList.toggle('text-indigo-600', on);
+            b.classList.toggle('text-[#646b7d]', !on);
+          });
+          renderGallery();
+        });
+      });
+
+      document.getElementById('search-input').addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        heroIndex = 0;
+        renderGallery();
+      });
+
+      document.getElementById('sort-select').addEventListener('change', (e) => {
+        activeSort = e.target.value;
+        heroIndex = 0;
+        renderGallery();
+      });
+
+      let logoTaps = [];
+      document.getElementById('brand-logo').addEventListener('click', () => {
+        const now = Date.now();
+        logoTaps = logoTaps.filter(t => now - t < 700);
+        logoTaps.push(now);
+        if (logoTaps.length >= 3) { logoTaps = []; openSecretModal(); }
+      });
+
+      let exploreTimer = null;
+      const exploreBtn = document.getElementById('explore-nav-btn');
+      exploreBtn.addEventListener('pointerdown', () => {
+        exploreTimer = setTimeout(() => openSecretModal(), 650);
+      });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => {
+        exploreBtn.addEventListener(ev, () => clearTimeout(exploreTimer));
+      });
+
+      document.querySelectorAll('.edit-slot-tab').forEach(t => {
+        t.addEventListener('click', () => { editingSlot = Number(t.dataset.editSlot); renderSlotPreview(); renderBuiltinPicker(); });
+      });
+      document.querySelectorAll('.force-trigger-btn').forEach(b => {
+        b.addEventListener('click', () => triggerForce(Number(b.dataset.forceSlot)));
+      });
+      document.getElementById('force-random-btn').addEventListener('click', setRandomMode);
+      document.getElementById('reshuffle-feed-btn').addEventListener('click', () => {
+        feedOrder = shuffleArray(ARTWORKS);
+        heroIndex = 0;
+        renderGallery();
+      });
+      document.getElementById('close-secret-btn').addEventListener('click', closeSecretModal);
+      document.getElementById('viewer-back-btn').addEventListener('click', closeViewer);
+      document.getElementById('viewer-like-btn').addEventListener('click', () => {
+        const item = viewerItems[viewerIndex];
+        if (item) toggleLike(item.id);
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+        if (e.key === '1') triggerForce(1);
+        else if (e.key === '2') triggerForce(2);
+        else if (e.key === '3') triggerForce(3);
+        else if (e.key === '0' || e.key.toLowerCase() === 'r') setRandomMode();
+        else if (e.key === 'Escape') closeViewer();
+        else if (e.key === 'ArrowRight') {
+          if (!document.getElementById('photo-viewer').classList.contains('hidden')) {
+            viewerIndex = Math.min(viewerItems.length - 1, viewerIndex + 1);
+            setTrackPosition(viewerIndex, true); renderFilmstrip(); updateViewerMeta();
+          } else {
+            stepHero(1);
           }
-        },
-        { label: 'Cancel', className: 'accent' }
-      ]);
-    }
-
-    function openAttachSheet() {
-      openSheet('Attachments', [
-        { label: 'Choose File / Photo', onClick: function () { document.getElementById('filePicker').click(); } },
-        { label: 'Add Sketch / Markup', onClick: openMarkup },
-        { label: 'Cancel', className: 'accent' }
-      ]);
-    }
-
-    function handleFilePicked(event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-      const editor = document.getElementById('editorBody');
-      const badge = document.createElement('div');
-      badge.className = 'attachment-badge';
-      badge.contentEditable = 'false';
-      badge.textContent = file.name + ' (' + Math.max(1, Math.round(file.size / 1024)) + ' KB)';
-      editor.appendChild(badge);
-      saveCurrentNoteContent();
-      event.target.value = '';
-    }
-
-    function openFoldersHint() {
-      openSheet('Folders', [
-        { label: 'All iCloud Notes (' + notes.length + ')', className: 'accent' }
-      ]);
-    }
-
-    // Markup Canvas
-    let markupDrawing = false;
-    let markupColor = '#ffffff';
-    const markupCanvas = document.getElementById('markupCanvas');
-    const markupCtx = markupCanvas.getContext('2d');
-
-    function openMarkup() {
-      document.getElementById('markupOverlay').classList.add('open');
-      markupCanvas.width = window.innerWidth;
-      markupCanvas.height = Math.max(200, window.innerHeight - 130);
-      markupCtx.strokeStyle = markupColor;
-      markupCtx.lineWidth = 3;
-      markupCtx.lineCap = 'round';
-    }
-    function closeMarkup() {
-      document.getElementById('markupOverlay').classList.remove('open');
-      const editor = document.getElementById('editorBody');
-      const badge = document.createElement('div');
-      badge.className = 'attachment-badge';
-      badge.contentEditable = 'false';
-      badge.textContent = 'Markup Sketch';
-      editor.appendChild(badge);
-      saveCurrentNoteContent();
-    }
-    function clearMarkupCanvas() {
-      markupCtx.clearRect(0, 0, markupCanvas.width, markupCanvas.height);
-    }
-    function setMarkupColor(color, dot) {
-      markupColor = color;
-      markupCtx.strokeStyle = color;
-      document.querySelectorAll('.color-dot').forEach(function (d) { d.classList.remove('active'); });
-      dot.classList.add('active');
-    }
-    function getPos(e) {
-      const r = markupCanvas.getBoundingClientRect();
-      const t = e.touches ? e.touches[0] : e;
-      return { x: t.clientX - r.left, y: t.clientY - r.top };
-    }
-    markupCanvas.addEventListener('touchstart', function (e) {
-      e.preventDefault();
-      markupDrawing = true;
-      const p = getPos(e);
-      markupCtx.beginPath();
-      markupCtx.moveTo(p.x, p.y);
-    }, { passive: false });
-    markupCanvas.addEventListener('touchmove', function (e) {
-      if (!markupDrawing) return;
-      e.preventDefault();
-      const p = getPos(e);
-      markupCtx.lineTo(p.x, p.y);
-      markupCtx.stroke();
-    }, { passive: false });
-    markupCanvas.addEventListener('touchend', function () { markupDrawing = false; });
-    markupCanvas.addEventListener('mousedown', function (e) {
-      markupDrawing = true;
-      const p = getPos(e);
-      markupCtx.beginPath();
-      markupCtx.moveTo(p.x, p.y);
-    });
-    markupCanvas.addEventListener('mousemove', function (e) {
-      if (!markupDrawing) return;
-      const p = getPos(e);
-      markupCtx.lineTo(p.x, p.y);
-      markupCtx.stroke();
-    });
-    markupCanvas.addEventListener('mouseup', function () { markupDrawing = false; });
-
-    // PeekSmith Modal Controls
-    function openPsModal() {
-      document.getElementById('psEnabled').checked = psConfig.enabled;
-      document.getElementById('psMode').value = psConfig.mode;
-      document.getElementById('psSchemePreset').value = psConfig.schemePreset;
-      document.getElementById('psCustomScheme').value = psConfig.customScheme;
-      document.getElementById('psReturnScheme').value = psConfig.returnScheme;
-      document.getElementById('psWebhookPreset').value = psConfig.webhookPreset;
-      document.getElementById('psToken').value = psConfig.token;
-      document.getElementById('psWebhookUrl').value = psConfig.webhookUrl;
-      document.getElementById('psTrigger').value = psConfig.trigger;
-      document.getElementById('psBleAutoReconnect').checked = psConfig.bleAutoReconnect !== false;
-      updatePsModeUI();
-      onSchemePresetChange();
-      onWebhookPresetChange();
-      document.getElementById('psBackdrop').classList.add('open');
-    }
-
-    function closePsModal() {
-      savePsConfig();
-      document.getElementById('psBackdrop').classList.remove('open');
-    }
-
-    function updatePsModeUI() {
-      const mode = document.getElementById('psMode').value;
-      document.getElementById('psSectionUrl').style.display = mode === 'urlscheme' ? 'block' : 'none';
-      document.getElementById('psSectionWebhook').style.display = mode === 'webhook' ? 'block' : 'none';
-      document.getElementById('psSectionBle').style.display = mode === 'ble' ? 'block' : 'none';
-      if (mode === 'ble') {
-        document.getElementById('psBleSupportMsg').textContent = navigator.bluetooth
-          ? 'Web Bluetooth is available in this browser.'
-          : 'Web Bluetooth is not supported in Safari. Open this HTTPS link in Bluefy to connect directly via BLE.';
-        if (bleCharacteristics.length > 0 && bleDevice) {
-          updateBleDeviceInfo('Device: Connected to ' + (bleDevice.name || 'PeekSmith') + ' (' + bleCharacteristics.length + ' writable handles)');
-        } else if (psConfig.bleLastDeviceName) {
-          updateBleDeviceInfo('Device: Last paired ' + psConfig.bleLastDeviceName + ' (Disconnected)');
-        } else {
-          updateBleDeviceInfo('Device: Disconnected');
+        } else if (e.key === 'ArrowLeft') {
+          if (!document.getElementById('photo-viewer').classList.contains('hidden')) {
+            viewerIndex = Math.max(0, viewerIndex - 1);
+            setTrackPosition(viewerIndex, true); renderFilmstrip(); updateViewerMeta();
+          } else {
+            stepHero(-1);
+          }
         }
-      }
-    }
+      });
 
-    function onSchemePresetChange() {
-      const isCustom = document.getElementById('psSchemePreset').value === 'custom';
-      document.getElementById('psCustomSchemeWrap').style.display = isCustom ? 'block' : 'none';
-    }
-
-    function onWebhookPresetChange() {
-      const preset = document.getElementById('psWebhookPreset').value;
-      document.getElementById('psTokenWrap').style.display = preset === 'custom' ? 'none' : 'block';
-    }
-
-    // Secret Triggers (no visual hint)
-    let markupHoldTimer = null;
-    let markupHoldFired = false;
-    const markupBtn = document.getElementById('markupTriggerBtn');
-
-    markupBtn.addEventListener('touchstart', function () {
-      markupHoldFired = false;
-      markupHoldTimer = setTimeout(function () {
-        markupHoldFired = true;
-        markupHoldTimer = null;
-        openPsModal();
-      }, 800);
-    }, { passive: true });
-
-    markupBtn.addEventListener('touchend', function (e) {
-      if (markupHoldTimer) {
-        clearTimeout(markupHoldTimer);
-        markupHoldTimer = null;
-      }
-      if (markupHoldFired) {
-        e.preventDefault();
-        markupHoldFired = false;
-        return;
-      }
-      openMarkup();
-    });
-
-    markupBtn.addEventListener('touchcancel', function () {
-      if (markupHoldTimer) {
-        clearTimeout(markupHoldTimer);
-        markupHoldTimer = null;
-      }
-    });
-
-    markupBtn.addEventListener('click', function () {
-      if (markupHoldFired) {
-        markupHoldFired = false;
-        return;
-      }
-      openMarkup();
-    });
-
-    let tsTapCount = 0;
-    let tsTapTimer = null;
-    document.getElementById('editorTimestamp').addEventListener('click', function () {
-      tsTapCount++;
-      clearTimeout(tsTapTimer);
-      if (tsTapCount >= 3) {
-        tsTapCount = 0;
-        openPsModal();
-      } else {
-        tsTapTimer = setTimeout(function () { tsTapCount = 0; }, 500);
-      }
-    });
-
-    let titleTapCount = 0;
-    let titleTapTimer = null;
-    document.getElementById('notesTitleTrigger').addEventListener('click', function () {
-      titleTapCount++;
-      clearTimeout(titleTapTimer);
-      if (titleTapCount >= 2) {
-        titleTapCount = 0;
-        openPsModal();
-      } else {
-        titleTapTimer = setTimeout(function () { titleTapCount = 0; }, 420);
-      }
-    });
-
-    // Editor Typing & Trigger
-    const editorBody = document.getElementById('editorBody');
-    editorBody.addEventListener('input', function () {
-      saveCurrentNoteContent();
-      if (!psConfig.enabled || psConfig.trigger !== 'debounce') return;
-      clearTimeout(sendTimer);
-      sendTimer = setTimeout(function () {
-        sendToPeekSmith(getEditorPlainText());
-      }, 1200);
-    });
-    editorBody.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' && psConfig.enabled && psConfig.trigger === 'manual') {
-        const text = getEditorPlainText();
-        if (text) sendToPeekSmith(text);
-      }
-    });
-
-    // Search
-    document.getElementById('searchInput').addEventListener('input', function (e) {
-      renderNotesList(e.target.value);
-    });
-
-    // Init (always starts on main Notes list view)
-    loadState();
-    renderNotesList('');
+      renderGallery();
+    })();
   </script>
 </body>
 </html>
